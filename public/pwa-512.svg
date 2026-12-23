@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" fill="none">
+  <rect width="512" height="512" rx="116" fill="#0D1017"/>
+  <defs>
+    <linearGradient id="kb" x1="82" y1="104" x2="226" y2="424" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4F46E5"/>
+      <stop offset="58%" stop-color="#3730A3"/>
+      <stop offset="100%" stop-color="#2B257C"/>
+    </linearGradient>
+    <linearGradient id="kbs" x1="100" y1="330" x2="226" y2="426" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2E2978" stop-opacity="0.9"/>
+      <stop offset="100%" stop-color="#1E1B4B" stop-opacity="0.95"/>
+    </linearGradient>
+    <linearGradient id="kf" x1="118" y1="48" x2="232" y2="426" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#818CF8"/>
+      <stop offset="48%" stop-color="#5B5FEF"/>
+      <stop offset="100%" stop-color="#3E3AC2"/>
+    </linearGradient>
+    <linearGradient id="kp" x1="118" y1="48" x2="224" y2="265" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C7D2FE" stop-opacity="0.46"/>
+      <stop offset="100%" stop-color="#6366F1" stop-opacity="0.02"/>
+    </linearGradient>
+    <linearGradient id="ku" x1="226" y1="220" x2="430" y2="96" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="55%" stop-color="#5865F2"/>
+      <stop offset="100%" stop-color="#818CF8"/>
+    </linearGradient>
+    <linearGradient id="kr" x1="226" y1="296" x2="428" y2="108" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1D4ED8"/>
+      <stop offset="52%" stop-color="#2563EB"/>
+      <stop offset="100%" stop-color="#60A5FA"/>
+    </linearGradient>
+    <linearGradient id="kl" x1="226" y1="265" x2="428" y2="424" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#3B5BDB"/>
+      <stop offset="48%" stop-color="#5B6BF8"/>
+      <stop offset="100%" stop-color="#818CF8"/>
+    </linearGradient>
+    <linearGradient id="kc" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E0F2FE"/>
+      <stop offset="52%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#60A5FA" stop-opacity="0.25"/>
+    </linearGradient>
+    <linearGradient id="kg" x1="286" y1="252" x2="286" y2="348" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F59E0B"/>
+      <stop offset="32%" stop-color="#FCD34D"/>
+      <stop offset="100%" stop-color="#FEF08A"/>
+    </linearGradient>
+    <clipPath id="kcl">
+      <path d="M 254 268 C 280 256 306 240 326 222 L 326 382 L 254 382 Z"/>
+    </clipPath>
+  </defs>
+  <g transform="translate(0, 18)">
+    <path d="M 82 114 C 82 102 91 98 103 102 L 200 132 C 218 140 232 158 232 180 L 232 426 C 196 406 144 398 94 395 C 86 394 82 389 82 380 Z" fill="url(#kb)"/>
+    <path d="M 100 358 C 148 364 192 384 226 426 C 192 406 144 398 94 395 C 94 382 96 368 100 358 Z" fill="url(#kbs)"/>
+    <path d="M 192 224 L 296 220 L 424 402 C 433 414 426 426 412 426 L 340 426 C 314 426 294 414 278 394 L 222 326 L 192 326 Z" fill="url(#kl)"/>
+    <path d="M 304 282 L 386 400" stroke="url(#kc)" stroke-width="5" stroke-linecap="round"/>
+    <g clip-path="url(#kcl)">
+      <path d="M 268 242 L 304 242 L 304 348 L 286 333 L 268 348 Z" fill="url(#kg)"/>
+      <path d="M 268 242 L 304 242 L 304 268 L 268 276 Z" fill="#0F172A" fill-opacity="0.22"/>
+    </g>
+    <path d="M 192 196 L 226 196 L 276 124 C 294 100 316 90 346 90 L 416 90 C 429 90 435 104 426 115 L 318 248 C 288 278 248 292 224 326 L 192 326 Z" fill="url(#ku)"/>
+    <path d="M 378 90 L 272 224" stroke="#C7D2FE" stroke-opacity="0.32" stroke-width="2.5" stroke-linecap="round"/>
+    <path d="M 192 254 L 226 254 C 258 220 296 210 334 176 L 404 98 L 426 115 L 318 248 C 288 278 248 292 224 326 L 192 326 Z" fill="url(#kr)"/>
+    <path d="M 226 318 C 252 282 292 268 322 238 L 416 122" stroke="url(#kc)" stroke-width="6" stroke-linecap="round"/>
+    <path d="M 118 56 C 118 44 128 41 139 48 L 198 86 C 216 98 226 118 226 142 L 226 426 C 202 396 168 372 130 356 C 122 352 118 346 118 336 Z" fill="url(#kf)"/>
+    <path d="M 118 56 C 118 44 128 41 139 48 L 198 86 C 216 98 226 118 226 142 L 226 276 C 194 242 158 218 118 202 Z" fill="url(#kp)"/>
+    <path d="M 121 68 L 121 332" stroke="url(#kc)" stroke-width="5.5" stroke-linecap="round"/>
+  </g>
+</svg>
