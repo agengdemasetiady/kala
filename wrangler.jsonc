@@ -1,6 +1,7 @@
 {
 	"$schema": "node_modules/wrangler/config-schema.json",
 	"name": "kala",
+	"main": "./worker/index.ts",
 	"compatibility_date": "2026-12-24",
 	"compatibility_flags": [
 		"nodejs_compat"
@@ -13,7 +14,9 @@
 	},
 	"assets": {
 		"directory": "./dist",
-		"not_found_handling": "single-page-application"
+		"binding": "ASSETS",
+		"not_found_handling": "single-page-application",
+		"run_worker_first": ["/api/*"]
 	},
 	"d1_databases": [
 		{
@@ -27,5 +30,9 @@
 			"binding": "FILES_BUCKET",
 			"bucket_name": "kala-attachments"
 		}
-	]
+	],
+	"vars": {
+		"TURNSTILE_SITE_KEY": "0x4AAAAAAG_jIAGMMXiLH92W",
+		"TURNSTILE_HOSTNAMES": "kala.agengdemasetiady.workers.dev"
+	}
 }

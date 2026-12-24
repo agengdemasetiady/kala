@@ -24,7 +24,10 @@ export interface TaskAttachment {
   id: string;
   label: string;
   url: string;
-  kind: 'drive' | 'docs' | 'lms' | 'github' | 'link';
+  kind: 'drive' | 'docs' | 'lms' | 'github' | 'file' | 'link';
+  /** Server-side uploaded file ID (R2 / D1) for clean deletion. */
+  fileId?: string;
+  sizeBytes?: number;
 }
 
 export interface TaskItem {

@@ -553,6 +553,10 @@ export function useWorkspaceStore() {
     return false;
   }, []);
 
+  const replaceWorkspaceState = useCallback((nextState: WorkspaceState) => {
+    setState(nextState);
+  }, []);
+
   return {
     state,
     todayIso,
@@ -582,6 +586,7 @@ export function useWorkspaceStore() {
     addCourse,
     deleteCourse,
     resetToSeed,
-    importWorkspaceJson
+    importWorkspaceJson,
+    replaceWorkspaceState
   };
 }

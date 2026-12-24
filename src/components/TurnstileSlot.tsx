@@ -8,41 +8,69 @@ declare global {
         container: HTMLElement,
         options: {
           sitekey: string;
+          action?: string;
           theme?: 'light' | 'dark' | 'auto';
           callback?: (token: string) => void;
+          'expired-callback'?: () => void;
+          'error-callback'?: () => void;
         }
       ) => string;
+      reset?: (widgetId: string) => void;
       remove?: (widgetId: string) => void;
     };
   }
 }
 
 interface TurnstileSlotProps {
+  /** Runtime sitekey from GET /api/config (falls back to VITE_TURNSTILE_SITE_KEY). */
+  siteKey?: string | null;
+  /** Stable Turnstile action name matching backend siteverify check. */
+  action?: 'login' | 'signup' | 'contact';
   theme?: 'light' | 'dark';
+  /** Increment after each submission attempt to reset the single-use token. */
+  resetKey?: number;
   onToken?: (token: string) => void;
 }
 
 /**
  * Official Cloudflare Turnstile integration slot.
- * Automatically mounts the real Cloudflare Turnstile widget when `VITE_TURNSTILE_SITE_KEY` is set.
- * In local/static mode without a site key, displays a clean configuration status row.
+ * Renders the real explicit widget when a sitekey is supplied by `/api/config` or env.
+ * Resets its widget ID whenever `resetKey` changes because Turnstile tokens are single-use.
  */
-export function TurnstileSlot({ theme = 'dark', onToken }: TurnstileSlotProps) {
-  const siteKey = (import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined)?.trim();
+export function TurnstileSlot({
+  siteKey,
+  action,
+  theme = 'dark',
+  resetKey = 0,
+  onToken
+}: TurnstileSlotProps) {
+  const effectiveSiteKey = (
+    siteKey ||
+    (import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined) ||
+    ''
+  ).trim();
+
   const containerRef = useRef<HTMLDivElement>(null);
+  const widgetIdRef = useRef<string | undefined>(undefined);
+  const onTokenRef = useRef(onToken);
+  onTokenRef.current = onToken;
 
   useEffect(() => {
-    if (!siteKey || !containerRef.current) return;
+    if (!effectiveSiteKey || !containerRef.current) return;
 
-    let widgetId: string | undefined;
     const mount = () => {
-      if (window.turnstile && containerRef.current) {
-        widgetId = window.turnstile.render(containerRef.current, {
-          sitekey: siteKey,
-          theme,
-          callback: (token) => onToken?.(token)
-        });
+      if (!window.turnstile || !containerRef.current) return;
+      if (widgetIdRef.current && window.turnstile.remove) {
+        window.turnstile.remove(widgetIdRef.current);
       }
+      widgetIdRef.current = window.turnstile.render(containerRef.current, {
+        sitekey: effectiveSiteKey,
+        action,
+        theme,
+        callback: (token) => onTokenRef.current?.(token),
+        'expired-callback': () => onTokenRef.current?.(''),
+        'error-callback': () => onTokenRef.current?.('')
+      });
     };
 
     const existingScript = document.querySelector<HTMLScriptElement>(
@@ -62,13 +90,26 @@ export function TurnstileSlot({ theme = 'dark', onToken }: TurnstileSlotProps) {
     }
 
     return () => {
-      if (widgetId && window.turnstile?.remove) {
-        window.turnstile.remove(widgetId);
+      if (widgetIdRef.current && window.turnstile?.remove) {
+        window.turnstile.remove(widgetIdRef.current);
+        widgetIdRef.current = undefined;
       }
     };
-  }, [siteKey, theme, onToken]);
+  }, [effectiveSiteKey, action, theme]);
 
-  if (siteKey) {
+  useEffect(() => {
+    if (resetKey === 0) return;
+    onTokenRef.current?.('');
+    if (widgetIdRef.current && window.turnstile?.reset) {
+      try {
+        window.turnstile.reset(widgetIdRef.current);
+      } catch {
+        // ignore if widget unmounted
+      }
+    }
+  }, [resetKey]);
+
+  if (effectiveSiteKey) {
     return <div ref={containerRef} className="min-h-[65px]" />;
   }
 
@@ -83,13 +124,13 @@ export function TurnstileSlot({ theme = 'dark', onToken }: TurnstileSlotProps) {
     >
       <span className="flex items-center gap-2">
         <ShieldCheck className="h-4 w-4 shrink-0" style={{ color: 'var(--accent)' }} />
-        <span>Slot Cloudflare Turnstile siap aktif</span>
+        <span>Cloudflare Turnstile aktif otomatis di server produksi</span>
       </span>
       <code
         className="font-mono-code rounded px-1.5 py-0.5 text-[10.5px]"
         style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--ink-faint)' }}
       >
-        VITE_TURNSTILE_SITE_KEY
+        TURNSTILE
       </code>
     </div>
   );

@@ -44,6 +44,7 @@ import {
   DICEBEAR_STYLES,
   randomizeDiceBearConfig
 } from '../lib/dicebear';
+import { sendContactMessage, type BackendConfig } from '../lib/api';
 import { formatRp } from '../lib/format';
 import type { DiceBearAvatarConfig, DiceBearStyleId, ThemeMode, UserProfile, ViewId } from '../types';
 
@@ -56,6 +57,7 @@ interface LandingSiteProps {
   onOpenAuth: () => void;
   onOpenAvatarStudio: () => void;
   profile: UserProfile;
+  backendConfig?: BackendConfig | null;
   themeMode: ThemeMode;
   resolvedTheme: 'light' | 'dark';
   lightPreset: LightPresetId;
@@ -82,6 +84,7 @@ export function LandingSite({
   onOpenAuth,
   onOpenAvatarStudio,
   profile,
+  backendConfig = null,
   themeMode,
   resolvedTheme,
   lightPreset,
@@ -152,17 +155,45 @@ export function LandingSite({
   const [contactEmail, setContactEmail] = useState(profile.email || '');
   const [contactMsg, setContactMsg] = useState('');
   const [contactSent, setContactSent] = useState(false);
+  const [contactSending, setContactSending] = useState(false);
+  const [contactError, setContactError] = useState('');
+  const [contactTurnstileToken, setContactTurnstileToken] = useState('');
+  const [contactTurnstileResetKey, setContactTurnstileResetKey] = useState(0);
 
   const demoDoneCount = demoTasks.filter((t) => t.done).length;
   const demoDonePct = Math.round((demoDoneCount / demoTasks.length) * 100);
   const demoCollected = demoMembers.reduce((s, m) => s + m.paid, 0);
   const demoTotal = demoMembers.reduce((s, m) => s + m.share, 0);
 
-  const handleContactSubmit = (e: React.FormEvent) => {
+  const handleContactSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!contactMsg.trim()) return;
+    if (!contactMsg.trim() || contactSending) return;
+    setContactError('');
+
+    if (backendConfig?.turnstileSiteKey && !contactTurnstileToken) {
+      setContactError('Selesaikan verifikasi Cloudflare Turnstile sebelum mengirim.');
+      return;
+    }
+
+    setContactSending(true);
+    const result = await sendContactMessage({
+      topic: contactTopic,
+      name: contactName.trim() || 'Mahasiswa',
+      email: contactEmail.trim(),
+      message: contactMsg.trim(),
+      turnstileToken: contactTurnstileToken || undefined
+    });
+    setContactSending(false);
+    setContactTurnstileResetKey((k) => k + 1);
+
+    if (!result.ok) {
+      setContactError(result.error);
+      toast.error('Gagal mengirim masukan', { description: result.error });
+      return;
+    }
+
     setContactSent(true);
-    toast.success('Pesan terkirim ke tim Kala', {
+    toast.success('Pesan tersimpan di server Kala', {
       description: 'Terima kasih atas masukanmu!'
     });
     setContactMsg('');
@@ -1605,12 +1636,34 @@ export function LandingSite({
                       />
                     </div>
 
-                    <TurnstileSlot theme={resolvedTheme} />
+                    {contactError && (
+                      <div
+                        className="rounded-xl px-3 py-2 text-[12.5px]"
+                        style={{
+                          backgroundColor: 'var(--urgent-soft)',
+                          color: 'var(--urgent)'
+                        }}
+                      >
+                        {contactError}
+                      </div>
+                    )}
+
+                    <TurnstileSlot
+                      siteKey={backendConfig?.turnstileSiteKey}
+                      action="contact"
+                      theme={resolvedTheme}
+                      resetKey={contactTurnstileResetKey}
+                      onToken={setContactTurnstileToken}
+                    />
 
                     <div className="flex justify-end">
-                      <button type="submit" className="t-btn t-btn-primary">
+                      <button
+                        type="submit"
+                        disabled={contactSending}
+                        className="t-btn t-btn-primary"
+                      >
                         <Send className="h-3.5 w-3.5" />
-                        <span>Kirim Masukan</span>
+                        <span>{contactSending ? 'Mengirim...' : 'Kirim Masukan'}</span>
                       </button>
                     </div>
                   </form>

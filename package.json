@@ -7,6 +7,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:worker": "esbuild worker/index.ts --bundle --format=esm --platform=browser --conditions=workerd,worker,browser --external:node:* --external:cloudflare:* --outfile=.wrangler/worker.mjs",
+    "typecheck:worker": "tsc -p tsconfig.worker.json --noEmit",
     "preview": "vite preview"
   },
   "dependencies": {

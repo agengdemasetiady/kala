@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { MotionConfig } from 'motion/react';
-import { Bell, Compass, LogIn, Settings, ShieldCheck } from 'lucide-react';
+import { Bell, Cloud, CloudOff, Compass, LogIn, Settings, ShieldCheck } from 'lucide-react';
 import { Toaster, toast } from 'sonner';
 import { AuthModal } from './components/AuthModal';
 import { CharacterAvatar } from './components/CharacterAvatar';
@@ -14,6 +14,14 @@ import { ThemeCustomizerPopover } from './components/ThemeCustomizerPopover';
 import { DiceBearCustomizerModal } from './components/UserProfileCard';
 import { useTheme } from './hooks/useTheme';
 import { useWorkspaceStore } from './hooks/useWorkspaceStore';
+import {
+  fetchBackendConfig,
+  fetchSession,
+  pullCloudWorkspace,
+  pushCloudWorkspace,
+  type AuthUser,
+  type BackendConfig
+} from './lib/api';
 import { DEFAULT_DICEBEAR_CONFIG } from './lib/dicebear';
 import { formatDueLabel, parseQuickTaskInput } from './lib/format';
 import { playSubtleChime } from './lib/sound';
@@ -82,6 +90,12 @@ export function App() {
     store.state.notes[0]?.id || null
   );
 
+  // Cloud backend status & hybrid sync state
+  const [backendConfig, setBackendConfig] = useState<BackendConfig | null>(null);
+  const [syncStatus, setSyncStatus] = useState<'local' | 'syncing' | 'synced' | 'error'>('local');
+  const skipNextPushRef = useRef(false);
+  const cloudReadyRef = useRef(false);
+
   // Overlays
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -91,6 +105,137 @@ export function App() {
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [presetTaskDate, setPresetTaskDate] = useState<string | undefined>(undefined);
   const [openPatunganCreateSignal, setOpenPatunganCreateSignal] = useState(false);
+
+  // Hydrate runtime config & existing Better Auth session from Cloudflare Worker
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const [cfg, session] = await Promise.all([fetchBackendConfig(), fetchSession()]);
+      if (!active) return;
+      if (cfg) setBackendConfig(cfg);
+
+      if (session?.user) {
+        const cloud = await pullCloudWorkspace();
+        if (!active) return;
+
+        if (cloud?.snapshot) {
+          skipNextPushRef.current = true;
+          store.replaceWorkspaceState({
+            ...cloud.snapshot,
+            profile: {
+              ...cloud.snapshot.profile,
+              name: session.user.name || cloud.snapshot.profile.name,
+              email: session.user.email,
+              isLoggedIn: true
+            }
+          });
+          setSyncStatus('synced');
+        } else {
+          store.updateProfile({
+            name: session.user.name,
+            email: session.user.email,
+            isLoggedIn: true
+          });
+          setSyncStatus('syncing');
+          const res = await pushCloudWorkspace({
+            ...store.state,
+            profile: {
+              ...store.state.profile,
+              name: session.user.name,
+              email: session.user.email,
+              isLoggedIn: true
+            }
+          });
+          if (active) setSyncStatus(res.ok ? 'synced' : 'error');
+        }
+        cloudReadyRef.current = true;
+      } else {
+        cloudReadyRef.current = false;
+        setSyncStatus('local');
+        if (store.state.profile.isLoggedIn) {
+          store.updateProfile({ isLoggedIn: false });
+        }
+      }
+    })();
+    return () => {
+      active = false;
+    };
+    // Run once on initial boot
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Debounced auto-sync to Cloudflare D1 whenever workspace state changes while authenticated
+  useEffect(() => {
+    if (!store.state.profile.isLoggedIn || !cloudReadyRef.current) return;
+    if (skipNextPushRef.current) {
+      skipNextPushRef.current = false;
+      return;
+    }
+
+    setSyncStatus('syncing');
+    const timer = window.setTimeout(async () => {
+      const res = await pushCloudWorkspace(store.state);
+      setSyncStatus(res.ok ? 'synced' : 'error');
+    }, 650);
+
+    return () => window.clearTimeout(timer);
+  }, [store.state]);
+
+  const enterWorkspace = useCallback((targetView?: ViewId) => {
+    if (targetView) {
+      setActiveView(targetView);
+    }
+    setSurfaceMode('workspace');
+    window.history.pushState(null, '', '#ruang-kerja');
+    window.scrollTo({ top: 0 });
+  }, []);
+
+  const handleAuthSuccess = useCallback(
+    async (user: AuthUser, patch?: Partial<typeof store.state.profile>, isNewAccount = false) => {
+      if (!isNewAccount) {
+        const cloud = await pullCloudWorkspace();
+        if (cloud?.snapshot) {
+          skipNextPushRef.current = true;
+          cloudReadyRef.current = true;
+          store.replaceWorkspaceState({
+            ...cloud.snapshot,
+            profile: {
+              ...cloud.snapshot.profile,
+              ...patch,
+              name: user.name || cloud.snapshot.profile.name,
+              email: user.email,
+              isLoggedIn: true
+            }
+          });
+          setSyncStatus('synced');
+          enterWorkspace();
+          return;
+        }
+      }
+
+      const nextProfile = {
+        ...store.state.profile,
+        ...patch,
+        name: user.name || store.state.profile.name,
+        email: user.email,
+        isLoggedIn: true
+      };
+      skipNextPushRef.current = true;
+      cloudReadyRef.current = true;
+      store.updateProfile(nextProfile);
+      setSyncStatus('syncing');
+      const res = await pushCloudWorkspace({ ...store.state, profile: nextProfile });
+      setSyncStatus(res.ok ? 'synced' : 'error');
+      enterWorkspace();
+    },
+    [enterWorkspace, store]
+  );
+
+  const handleSignOut = useCallback(() => {
+    cloudReadyRef.current = false;
+    setSyncStatus('local');
+    store.updateProfile({ isLoggedIn: false });
+  }, [store]);
 
   // Sync browser Back/Forward navigation across multi-page public site & workspace
   useEffect(() => {
@@ -108,15 +253,6 @@ export function App() {
     setPublicPage(nextPage);
     window.history.pushState(null, '', `#${nextPage}`);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
-
-  const enterWorkspace = useCallback((targetView?: ViewId) => {
-    if (targetView) {
-      setActiveView(targetView);
-    }
-    setSurfaceMode('workspace');
-    window.history.pushState(null, '', '#ruang-kerja');
-    window.scrollTo({ top: 0 });
   }, []);
 
   // Keep document.title dynamically synced per page for SEO & clear browser tab titles
@@ -256,6 +392,7 @@ export function App() {
           onOpenAuth={() => setAuthOpen(true)}
           onOpenAvatarStudio={() => setAvatarStudioOpen(true)}
           profile={store.state.profile}
+          backendConfig={backendConfig}
           themeMode={themeMode}
           resolvedTheme={resolvedTheme}
           lightPreset={lightPreset}
@@ -339,6 +476,38 @@ export function App() {
                   </button>
 
                   <div className="flex items-center gap-1.5">
+                    {store.state.profile.isLoggedIn && (
+                      <span
+                        className="inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] font-medium"
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          borderColor: 'var(--border)',
+                          color:
+                            syncStatus === 'error'
+                              ? 'var(--urgent)'
+                              : syncStatus === 'synced'
+                                ? 'var(--ok)'
+                                : 'var(--ink-muted)'
+                        }}
+                        title="Status sinkronisasi ruang kerja ke Cloudflare D1"
+                      >
+                        {syncStatus === 'error' ? (
+                          <CloudOff className="h-3 w-3" />
+                        ) : (
+                          <Cloud className="h-3 w-3" />
+                        )}
+                        <span>
+                          {syncStatus === 'syncing'
+                            ? 'Menyimpan...'
+                            : syncStatus === 'synced'
+                              ? 'Cloud D1'
+                              : syncStatus === 'error'
+                                ? 'Gagal sync'
+                                : 'Lokal'}
+                        </span>
+                      </span>
+                    )}
+
                     <button
                       type="button"
                       onClick={triggerTestPush}
@@ -564,11 +733,14 @@ export function App() {
         presetCourseId={courseFilter}
         todayIso={store.todayIso}
         courses={store.state.courses}
+        isLoggedIn={Boolean(store.state.profile.isLoggedIn)}
+        backendConfig={backendConfig}
         onClose={() => setInspectorOpen(false)}
         onCreate={store.addTask}
         onUpdate={store.updateTask}
         onDelete={store.deleteTask}
         onStartFocus={(id) => startFocusOnTask(id)}
+        onOpenAuth={() => setAuthOpen(true)}
       />
 
       <AuthModal
@@ -576,12 +748,9 @@ export function App() {
         onClose={() => setAuthOpen(false)}
         profile={store.state.profile}
         resolvedTheme={resolvedTheme}
-        onUpdateProfile={(patch) => {
-          store.updateProfile(patch);
-          if (patch.isLoggedIn) {
-            enterWorkspace();
-          }
-        }}
+        backendConfig={backendConfig}
+        onAuthSuccess={handleAuthSuccess}
+        onSignOut={handleSignOut}
         onOpenAvatarStudio={() => setAvatarStudioOpen(true)}
       />
 

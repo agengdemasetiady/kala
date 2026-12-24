@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
+  AlertCircle,
   ArrowRight,
-  Check,
+  Cloud,
   GraduationCap,
   KeyRound,
   LogOut,
@@ -15,6 +16,13 @@ import { KalaLogo } from './kala/KalaLogo';
 import { ResponsiveSheet } from './ResponsiveSheet';
 import { TurnstileSlot } from './TurnstileSlot';
 import { DiceBearAvatar } from './UserProfileCard';
+import {
+  signInEmail,
+  signOutAccount,
+  signUpEmail,
+  type AuthUser,
+  type BackendConfig
+} from '../lib/api';
 import { DEFAULT_DICEBEAR_CONFIG } from '../lib/dicebear';
 import type { UserProfile } from '../types';
 
@@ -23,7 +31,9 @@ interface AuthModalProps {
   onClose: () => void;
   profile: UserProfile;
   resolvedTheme: 'light' | 'dark';
-  onUpdateProfile: (patch: Partial<UserProfile>) => void;
+  backendConfig: BackendConfig | null;
+  onAuthSuccess: (user: AuthUser, patch?: Partial<UserProfile>, isNewAccount?: boolean) => void;
+  onSignOut: () => void;
   onOpenAvatarStudio: () => void;
 }
 
@@ -32,7 +42,9 @@ export function AuthModal({
   onClose,
   profile,
   resolvedTheme,
-  onUpdateProfile,
+  backendConfig,
+  onAuthSuccess,
+  onSignOut,
   onOpenAvatarStudio
 }: AuthModalProps) {
   const reduceMotion = useReducedMotion();
@@ -41,90 +53,148 @@ export function AuthModal({
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState('');
   const [major, setMajor] = useState('');
-  const [nim, setNim] = useState('');
   const [loadingMode, setLoadingMode] = useState<'none' | 'form' | 'google' | 'done'>('none');
+  const [errorMessage, setErrorMessage] = useState('');
+  const [turnstileToken, setTurnstileToken] = useState('');
+  const [turnstileResetKey, setTurnstileResetKey] = useState(0);
+
+  const turnstileRequired = Boolean(backendConfig?.turnstileSiteKey);
+  const authReady = backendConfig ? backendConfig.authConfigured : false;
 
   useEffect(() => {
     if (!open) return;
-    setEmail(profile.email || 'ravi.chen@mahasiswa.ac.id');
-    setFullName(profile.name || 'Ravi Chen');
-    setMajor(profile.major || 'Informatika · Semester 1');
-    setNim(profile.nim || '260104102');
+    setEmail(profile.email || '');
+    setFullName(profile.name !== 'Mahasiswa Baru' ? profile.name : '');
+    setMajor(profile.major || 'Informatika - Semester 1');
     setPassword('');
+    setErrorMessage('');
     setLoadingMode('none');
-  }, [open, profile]);
+    setTurnstileToken('');
+  }, [open, profile.email, profile.major, profile.name]);
 
   const previewAvatarConfig = {
     ...(profile.dicebear || DEFAULT_DICEBEAR_CONFIG),
     seed: (tab === 'register' ? fullName : email.split('@')[0]) || profile.name || 'Kala'
   };
 
-  const finishSignIn = (nextPatch: Partial<UserProfile>, label: string) => {
+  const handleFormSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (loadingMode !== 'none') return;
+    setErrorMessage('');
+
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanName = fullName.trim();
+
+    if (!cleanEmail || !password) {
+      setErrorMessage('Mohon isi email dan kata sandi.');
+      return;
+    }
+
+    if (tab === 'register' && password.length < 6) {
+      setErrorMessage('Kata sandi minimal 6 karakter.');
+      return;
+    }
+
+    if (turnstileRequired && !turnstileToken) {
+      setErrorMessage('Selesaikan verifikasi keamanan Cloudflare Turnstile terlebih dahulu.');
+      return;
+    }
+
+    setLoadingMode('form');
+
+    if (tab === 'register') {
+      const derivedName =
+        cleanName ||
+        cleanEmail
+          .split('@')[0]
+          .replace(/[._-]+/g, ' ')
+          .replace(/\b\w/g, (s) => s.toUpperCase()) ||
+        'Mahasiswa';
+
+      const result = await signUpEmail({
+        name: derivedName,
+        email: cleanEmail,
+        password,
+        turnstileToken: turnstileToken || undefined
+      });
+
+      setTurnstileResetKey((k) => k + 1);
+
+      if (!result.ok) {
+        setLoadingMode('none');
+        setErrorMessage(result.error);
+        return;
+      }
+
+      setLoadingMode('done');
+      window.setTimeout(() => {
+        onAuthSuccess(
+          result.user,
+          {
+            name: result.user.name,
+            email: result.user.email,
+            major: major.trim() || profile.major,
+            dicebear: previewAvatarConfig
+          },
+          true
+        );
+        toast.success(`Akun Kala aktif, ${result.user.name}!`, {
+          description: 'Tugas, catatan, & patungan disinkronkan ke Cloudflare D1.'
+        });
+        setLoadingMode('none');
+        onClose();
+      }, 360);
+      return;
+    }
+
+    const result = await signInEmail({
+      email: cleanEmail,
+      password,
+      turnstileToken: turnstileToken || undefined
+    });
+
+    setTurnstileResetKey((k) => k + 1);
+
+    if (!result.ok) {
+      setLoadingMode('none');
+      setErrorMessage(result.error);
+      return;
+    }
+
     setLoadingMode('done');
     window.setTimeout(() => {
-      onUpdateProfile({
-        ...nextPatch,
-        isLoggedIn: true
-      });
-      toast.success(`Selamat datang di Kala, ${nextPatch.name || profile.name}!`, {
-        description: label
+      onAuthSuccess(
+        result.user,
+        {
+          name: result.user.name,
+          email: result.user.email
+        },
+        false
+      );
+      toast.success(`Selamat datang kembali, ${result.user.name}!`, {
+        description: 'Sesi cloud D1 terhubung.'
       });
       setLoadingMode('none');
       onClose();
-    }, 520);
+    }, 360);
   };
 
-  const handleFormSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (loadingMode !== 'none') return;
-    setLoadingMode('form');
-
-    const derivedName =
-      tab === 'register' && fullName.trim()
-        ? fullName.trim()
-        : profile.name && profile.name !== 'Mahasiswa Baru'
-          ? profile.name
-          : email
-              .split('@')[0]
-              .replace(/[._-]+/g, ' ')
-              .replace(/\b\w/g, (s) => s.toUpperCase()) || 'Mahasiswa';
-
-    window.setTimeout(() => {
-      finishSignIn(
-        {
-          name: derivedName,
-          email: email.trim() || 'mahasiswa@kampus.ac.id',
-          major: major.trim() || profile.major,
-          nim: nim.trim() || profile.nim,
-          dicebear:
-            tab === 'register'
-              ? previewAvatarConfig
-              : profile.dicebear || DEFAULT_DICEBEAR_CONFIG
-        },
-        tab === 'register' ? 'Akun mahasiswa berhasil dibuat & tersambung.' : 'Sesi ruang kerja tersambung.'
-      );
-    }, 480);
-  };
-
-  const handleGoogleCampus = () => {
-    if (loadingMode !== 'none') return;
+  const handleGoogleOAuth = () => {
+    if (!backendConfig?.googleOAuthEnabled) {
+      toast('Login Google SSO belum diaktifkan', {
+        description: 'Gunakan email & kata sandi untuk masuk, atau atur GOOGLE_CLIENT_ID di Cloudflare Worker.'
+      });
+      return;
+    }
     setLoadingMode('google');
-    window.setTimeout(() => {
-      finishSignIn(
-        {
-          name: profile.name || 'Ravi Chen',
-          email: profile.email || 'ravi.chen@kampus.ac.id',
-          nim: profile.nim || '260104102'
-        },
-        'Masuk cepat via SSO Google Kampus.'
-      );
-    }, 540);
+    window.location.href = '/api/auth/sign-in/social?provider=google';
   };
 
-  const handleLogout = () => {
-    onUpdateProfile({ isLoggedIn: false });
-    toast('Keluar dari sesi akun', {
-      description: 'Data tugas & catatan tetap tersimpan aman di perangkat ini.'
+  const handleLogout = async () => {
+    await signOutAccount();
+    onSignOut();
+    toast('Keluar dari sesi cloud', {
+      description: 'Data lokal tetap aman di perangkat ini.'
     });
     onClose();
   };
@@ -133,11 +203,11 @@ export function AuthModal({
     <ResponsiveSheet
       open={open}
       onClose={onClose}
-      title={profile.isLoggedIn ? 'Akun Mahasiswa Kala' : 'Masuk ke Ruang Kerja Kala'}
+      title={profile.isLoggedIn ? 'Akun Cloud Kala' : 'Masuk ke Ruang Kerja Kala'}
       subtitle={
         profile.isLoggedIn
-          ? 'Profil akademik aktif dan tersimpan otomatis di perangkatmu.'
-          : 'Simpan identitas akademikmu dan sinkronkan ruang kerja lintas sesi.'
+          ? 'Terhubung dengan Cloudflare D1 untuk sinkronisasi otomatis lintas perangkat.'
+          : 'Simpan tugas, catatan blok, dan lampiran file dengan aman di cloud.'
       }
       desktopVariant="modal"
     >
@@ -178,14 +248,18 @@ export function AuthModal({
                   <span className="truncate text-[16px] font-semibold">{profile.name}</span>
                   <span className="t-pill t-pill-ok">
                     <ShieldCheck className="h-3 w-3" />
-                    <span>Aktif</span>
+                    <span>Cloud Aktif</span>
                   </span>
                 </div>
                 <div className="mt-0.5 truncate text-[12.5px]" style={{ color: 'var(--ink-muted)' }}>
-                  {profile.email || 'mahasiswa@kampus.ac.id'}
+                  {profile.email || 'Akun mahasiswa aktif'}
                 </div>
-                <div className="mt-0.5 truncate text-[12px]" style={{ color: 'var(--ink-faint)' }}>
-                  {profile.major} {profile.nim ? `· NIM ${profile.nim}` : ''}
+                <div className="mt-0.5 flex items-center gap-1.5 truncate text-[12px]" style={{ color: 'var(--ink-faint)' }}>
+                  <Cloud className="h-3 w-3 shrink-0" />
+                  <span>
+                    {profile.major} - Storage{' '}
+                    {backendConfig?.storageDriver === 'r2' ? 'R2 (15 MB)' : 'D1 (1,5 MB)'}
+                  </span>
                 </div>
               </div>
             </div>
@@ -216,7 +290,6 @@ export function AuthModal({
         </motion.div>
       ) : (
         <div className="space-y-4">
-          {/* Animated Kala v5 Book-Unfold Hero Banner */}
           <div
             className="relative flex items-center justify-between overflow-hidden rounded-2xl border px-4 py-3.5"
             style={{
@@ -227,7 +300,7 @@ export function AuthModal({
             <div>
               <KalaLogo variant="intro" theme={resolvedTheme} height={34} />
               <p className="mt-1.5 text-[12px]" style={{ color: 'var(--ink-muted)' }}>
-                Ruang belajar, tugas, &amp; patungan mahasiswa
+                Cloudflare D1 Sync &amp; Better Auth
               </p>
             </div>
 
@@ -247,6 +320,23 @@ export function AuthModal({
             </motion.div>
           </div>
 
+          {!authReady && (
+            <div
+              className="flex items-start gap-2 rounded-xl border px-3 py-2.5 text-[12px]"
+              style={{
+                backgroundColor: 'var(--warn-soft)',
+                borderColor: 'transparent',
+                color: 'var(--warn)'
+              }}
+            >
+              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>
+                Server backend belum tersambung di pratinjau lokal ini. Kamu tetap bisa memakai{' '}
+                <strong>Mode Tamu (Lokal)</strong> tanpa batas.
+              </span>
+            </div>
+          )}
+
           {/* Animated Sliding Pill Switcher: Masuk / Daftar */}
           <div
             className="relative grid grid-cols-2 rounded-xl border p-1"
@@ -258,7 +348,11 @@ export function AuthModal({
                 <button
                   key={item}
                   type="button"
-                  onClick={() => setTab(item)}
+                  onClick={() => {
+                    setTab(item);
+                    setErrorMessage('');
+                    setTurnstileResetKey((k) => k + 1);
+                  }}
                   className="relative z-10 rounded-[8px] py-1.5 text-[13px] font-medium transition-colors"
                   style={{ color: active ? 'var(--ink)' : 'var(--ink-muted)' }}
                 >
@@ -273,47 +367,36 @@ export function AuthModal({
                       }}
                     />
                   )}
-                  {item === 'login' ? 'Masuk' : 'Daftar Mahasiswa'}
+                  {item === 'login' ? 'Masuk' : 'Daftar Akun'}
                 </button>
               );
             })}
           </div>
 
-          {/* 1-Click SSO Google Kampus Button */}
-          <button
-            type="button"
-            onClick={handleGoogleCampus}
-            disabled={loadingMode !== 'none'}
-            className="hover-border flex h-10 w-full items-center justify-center gap-2.5 rounded-xl border text-[13.5px] font-medium transition-all active:scale-[0.98]"
-            style={{
-              backgroundColor: 'var(--bg-surface)',
-              borderColor: 'var(--border)',
-              color: 'var(--ink)'
-            }}
-          >
-            {loadingMode === 'google' ? (
-              <motion.span
-                animate={{ rotate: 360 }}
-                transition={{ repeat: Infinity, duration: 0.8, ease: 'linear' }}
-                className="h-4 w-4 rounded-full border-2 border-current border-t-transparent"
-              />
-            ) : loadingMode === 'done' ? (
-              <Check className="h-4 w-4" style={{ color: 'var(--ok)' }} />
-            ) : (
-              <GraduationCap className="h-4 w-4" style={{ color: 'var(--accent)' }} />
-            )}
-            <span>
-              {loadingMode === 'done'
-                ? 'Berhasil tersambung!'
-                : 'Lanjutkan dengan Akun Google Kampus'}
-            </span>
-          </button>
+          {backendConfig?.googleOAuthEnabled && (
+            <>
+              <button
+                type="button"
+                onClick={handleGoogleOAuth}
+                disabled={loadingMode !== 'none'}
+                className="hover-border flex h-10 w-full items-center justify-center gap-2.5 rounded-xl border text-[13.5px] font-medium transition-all active:scale-[0.98]"
+                style={{
+                  backgroundColor: 'var(--bg-surface)',
+                  borderColor: 'var(--border)',
+                  color: 'var(--ink)'
+                }}
+              >
+                <GraduationCap className="h-4 w-4" style={{ color: 'var(--accent)' }} />
+                <span>Lanjutkan dengan Google</span>
+              </button>
 
-          <div className="flex items-center gap-3 text-[11.5px]" style={{ color: 'var(--ink-faint)' }}>
-            <span className="h-px flex-1" style={{ backgroundColor: 'var(--rule)' }} />
-            <span>atau gunakan email</span>
-            <span className="h-px flex-1" style={{ backgroundColor: 'var(--rule)' }} />
-          </div>
+              <div className="flex items-center gap-3 text-[11.5px]" style={{ color: 'var(--ink-faint)' }}>
+                <span className="h-px flex-1" style={{ backgroundColor: 'var(--rule)' }} />
+                <span>atau gunakan email</span>
+                <span className="h-px flex-1" style={{ backgroundColor: 'var(--rule)' }} />
+              </div>
+            </>
+          )}
 
           <AnimatePresence mode="wait" initial={false}>
             <motion.form
@@ -350,15 +433,15 @@ export function AuthModal({
                     />
                   </div>
                   <div>
-                    <label htmlFor="auth-nim" className="mb-1 block text-[12.5px] font-medium">
-                      NIM / Jurusan
+                    <label htmlFor="auth-major" className="mb-1 block text-[12.5px] font-medium">
+                      Jurusan / Semester
                     </label>
                     <input
-                      id="auth-nim"
+                      id="auth-major"
                       type="text"
                       value={major}
                       onChange={(e) => setMajor(e.target.value)}
-                      placeholder="Informatika · Sem 1"
+                      placeholder="Informatika - Sem 1"
                       className="t-input !h-9 w-full !text-[13.5px]"
                     />
                   </div>
@@ -399,16 +482,36 @@ export function AuthModal({
                     id="auth-pass"
                     type="password"
                     required
-                    minLength={4}
+                    minLength={tab === 'register' ? 6 : 1}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
+                    placeholder={tab === 'register' ? 'Minimal 6 karakter' : '••••••••'}
                     className="t-input !h-9 w-full !pl-8.5 !text-[13.5px]"
                   />
                 </div>
               </div>
 
-              <TurnstileSlot theme={resolvedTheme} />
+              {errorMessage && (
+                <div
+                  className="flex items-start gap-2 rounded-xl border px-3 py-2 text-[12.5px]"
+                  style={{
+                    backgroundColor: 'var(--urgent-soft)',
+                    borderColor: 'transparent',
+                    color: 'var(--urgent)'
+                  }}
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{errorMessage}</span>
+                </div>
+              )}
+
+              <TurnstileSlot
+                siteKey={backendConfig?.turnstileSiteKey}
+                action={tab === 'register' ? 'signup' : 'login'}
+                theme={resolvedTheme}
+                resetKey={turnstileResetKey}
+                onToken={setTurnstileToken}
+              />
 
               <div className="flex items-center justify-between gap-2 pt-1">
                 <button

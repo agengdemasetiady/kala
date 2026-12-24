@@ -1,9 +1,10 @@
 # Dependencies
 node_modules/
 
-# Build & PWA generated output
+# Build, Wrangler & PWA generated output
 dist/
 dev-dist/
+.wrangler/
 *.tsbuildinfo
 
 # Local env files

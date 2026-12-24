@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { CircleDot, ExternalLink, Flame, Link2, Minus, Plus, Timer, Trash2 } from 'lucide-react';
+import { CircleDot, ExternalLink, FileText, Flame, Link2, Minus, Plus, Timer, Trash2, UploadCloud } from 'lucide-react';
 import { toast } from 'sonner';
 import { CustomDatePicker, CustomTimePicker } from './CustomDateTimePicker';
 import { CustomSelect } from './CustomSelect';
 import { ResponsiveSheet } from './ResponsiveSheet';
 import { TaskCheckbox } from './TaskCheckbox';
+import { deleteTaskFile, formatBytes, uploadTaskFile, type BackendConfig } from '../lib/api';
 import { addDaysIso, detectAttachmentKind } from '../lib/format';
 import type { Course, Subtask, TaskAttachment, TaskItem, TaskPriority, TaskStatus } from '../types';
 
@@ -16,11 +17,14 @@ interface TaskInspectorProps {
   presetCourseId?: string;
   todayIso: string;
   courses: Course[];
+  isLoggedIn?: boolean;
+  backendConfig?: BackendConfig | null;
   onClose: () => void;
   onCreate: (payload: Omit<TaskItem, 'id'>) => void;
   onUpdate: (id: string, patch: Partial<TaskItem>) => void;
   onDelete: (id: string) => void;
   onStartFocus: (taskId: string) => void;
+  onOpenAuth?: () => void;
 }
 
 export function TaskInspector({
@@ -30,11 +34,14 @@ export function TaskInspector({
   presetCourseId,
   todayIso,
   courses,
+  isLoggedIn = false,
+  backendConfig = null,
   onClose,
   onCreate,
   onUpdate,
   onDelete,
-  onStartFocus
+  onStartFocus,
+  onOpenAuth
 }: TaskInspectorProps) {
   const reduceMotion = useReducedMotion();
   const isEditing = Boolean(task);
@@ -56,6 +63,8 @@ export function TaskInspector({
   const [newSubtaskText, setNewSubtaskText] = useState('');
   const [newLinkLabel, setNewLinkLabel] = useState('');
   const [newLinkUrl, setNewLinkUrl] = useState('');
+  const [uploadingFile, setUploadingFile] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -212,6 +221,13 @@ export function TaskInspector({
   const removeAttachment = (att: TaskAttachment, idx: number) => {
     const next = attachments.filter((x) => x.id !== att.id);
     syncAttachments(next);
+
+    if (att.fileId) {
+      void deleteTaskFile(att.fileId);
+      toast('File lampiran dihapus dari cloud', { description: att.label });
+      return;
+    }
+
     toast('Tautan dokumen dihapus', {
       description: att.label,
       action: {
@@ -225,6 +241,52 @@ export function TaskInspector({
           if (task) onUpdate(task.id, { attachments: restored });
         }
       }
+    });
+  };
+
+  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (!isLoggedIn) {
+      toast('Masuk akun cloud untuk mengunggah file', {
+        description: 'File PDF, gambar, dan dokumen disimpan di Cloudflare.',
+        action: onOpenAuth
+          ? {
+              label: 'Masuk',
+              onClick: () => {
+                onClose();
+                onOpenAuth();
+              }
+            }
+          : undefined
+      });
+      return;
+    }
+
+    setUploadingFile(true);
+    const result = await uploadTaskFile(file);
+    setUploadingFile(false);
+
+    if (!result.ok) {
+      toast.error('Upload gagal', { description: result.error });
+      return;
+    }
+
+    const uploaded = result.file;
+    const item: TaskAttachment = {
+      id: `a_${uploaded.id}`,
+      label: uploaded.filename,
+      url: uploaded.url,
+      kind: 'file',
+      fileId: uploaded.id,
+      sizeBytes: uploaded.sizeBytes
+    };
+    const next = [...attachmentsRef.current, item];
+    syncAttachments(next);
+    toast.success('File berhasil diunggah', {
+      description: `${uploaded.filename} (${formatBytes(uploaded.sizeBytes)})`
     });
   };
 
@@ -516,8 +578,17 @@ export function TaskInspector({
                       className="flex min-w-0 flex-1 items-center gap-2 text-[13px] font-medium hover:underline"
                       style={{ color: 'var(--accent-ink)' }}
                     >
-                      <Link2 className="h-3.5 w-3.5 shrink-0" />
+                      {att.kind === 'file' ? (
+                        <FileText className="h-3.5 w-3.5 shrink-0" />
+                      ) : (
+                        <Link2 className="h-3.5 w-3.5 shrink-0" />
+                      )}
                       <span className="truncate">{att.label}</span>
+                      {att.sizeBytes ? (
+                        <span className="num shrink-0 text-[11px] font-normal" style={{ color: 'var(--ink-faint)' }}>
+                          {formatBytes(att.sizeBytes)}
+                        </span>
+                      ) : null}
                       <ExternalLink className="h-3 w-3 shrink-0 opacity-70" />
                     </a>
                     <button
@@ -570,6 +641,32 @@ export function TaskInspector({
                 <Plus className="h-3.5 w-3.5" />
               </button>
             </div>
+          </div>
+
+          <div
+            className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t pt-2.5"
+            style={{ borderColor: 'var(--rule)' }}
+          >
+            <span className="text-[11.5px]" style={{ color: 'var(--ink-muted)' }}>
+              Atau unggah file langsung (maks{' '}
+              {backendConfig?.storageDriver === 'r2' ? '15 MB via R2' : '1,5 MB via D1'})
+            </span>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.txt,.md,.csv,.zip,.doc,.docx,.ppt,.pptx,.xls,.xlsx"
+              onChange={handleFileUpload}
+              className="hidden"
+            />
+            <button
+              type="button"
+              disabled={uploadingFile}
+              onClick={() => fileInputRef.current?.click()}
+              className="t-btn t-btn-secondary t-btn-sm !h-8"
+            >
+              <UploadCloud className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
+              <span>{uploadingFile ? 'Mengunggah...' : 'Upload File'}</span>
+            </button>
           </div>
         </div>
 
