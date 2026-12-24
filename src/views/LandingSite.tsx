@@ -2,30 +2,41 @@ import { useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowRight,
+  ArrowUpRight,
   Calendar,
   Check,
   CheckSquare,
   ChevronDown,
+  Cloud,
   Coins,
+  Database,
   FileText,
   Folder,
+  HardDrive,
   Keyboard,
+  Lock,
   LogIn,
   Mail,
   MessageSquare,
   MousePointerClick,
+  Paperclip,
+  Pin,
+  Search,
   Send,
   ShieldCheck,
   Shuffle,
+  Smartphone,
   Timer,
   Users,
-  WifiOff
+  WifiOff,
+  X
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { CharacterAvatar } from '../components/CharacterAvatar';
 import { KalaLogo } from '../components/kala/KalaLogo';
 import { TaskCheckbox } from '../components/TaskCheckbox';
 import { ThemeCustomizerPopover } from '../components/ThemeCustomizerPopover';
+import { TurnstileSlot } from '../components/TurnstileSlot';
 import { DiceBearAvatar } from '../components/UserProfileCard';
 import type { AccentPresetId, DarkPresetId, LightPresetId } from '../hooks/useTheme';
 import {
@@ -34,15 +45,16 @@ import {
   randomizeDiceBearConfig
 } from '../lib/dicebear';
 import { formatRp } from '../lib/format';
-import type { DiceBearAvatarConfig, DiceBearStyleId, ThemeMode, UserProfile } from '../types';
+import type { DiceBearAvatarConfig, DiceBearStyleId, ThemeMode, UserProfile, ViewId } from '../types';
 
-export type PublicPageId = 'beranda' | 'fitur' | 'panduan' | 'kontak';
+export type PublicPageId = 'beranda' | 'fitur' | 'ekosistem' | 'panduan' | 'kontak';
 
 interface LandingSiteProps {
   page: PublicPageId;
   onNavigatePage: (page: PublicPageId) => void;
-  onEnterWorkspace: () => void;
+  onEnterWorkspace: (targetView?: ViewId) => void;
   onOpenAuth: () => void;
+  onOpenAvatarStudio: () => void;
   profile: UserProfile;
   themeMode: ThemeMode;
   resolvedTheme: 'light' | 'dark';
@@ -58,6 +70,7 @@ interface LandingSiteProps {
 const NAV_PAGES: Array<{ id: PublicPageId; label: string }> = [
   { id: 'beranda', label: 'Beranda' },
   { id: 'fitur', label: 'Fitur' },
+  { id: 'ekosistem', label: 'Ekosistem' },
   { id: 'panduan', label: 'Panduan' },
   { id: 'kontak', label: 'Kontak' }
 ];
@@ -67,6 +80,7 @@ export function LandingSite({
   onNavigatePage,
   onEnterWorkspace,
   onOpenAuth,
+  onOpenAvatarStudio,
   profile,
   themeMode,
   resolvedTheme,
@@ -83,9 +97,30 @@ export function LandingSite({
   // Interactive Hero Playground state ("Beranda")
   const [heroTab, setHeroTab] = useState<'tasks' | 'patungan' | 'avatar'>('tasks');
   const [demoTasks, setDemoTasks] = useState([
-    { id: 'dt1', title: 'Laporan Praktikum Algoritma Modul 4', course: 'Algoritma', color: '#4F46E5', due: 'Hari ini, 23:59', done: false },
-    { id: 'dt2', title: 'Latihan Turunan Fungsi Implisit', course: 'Kalkulus I', color: '#146C5E', due: 'Besok, 10:00', done: true },
-    { id: 'dt3', title: 'Slide Kelompok Arsitektur Komputer', course: 'Pengantar TI', color: '#2563EB', due: 'Jumat, 13:00', done: false }
+    {
+      id: 'dt1',
+      title: 'Laporan Praktikum Algoritma Modul 4',
+      course: 'Algoritma',
+      color: '#6366F1',
+      due: 'Hari ini, 23:59',
+      done: false
+    },
+    {
+      id: 'dt2',
+      title: 'Latihan Turunan Fungsi Implisit',
+      course: 'Kalkulus I',
+      color: '#10B981',
+      due: 'Besok, 10:00',
+      done: true
+    },
+    {
+      id: 'dt3',
+      title: 'Slide Kelompok Arsitektur Komputer',
+      course: 'Pengantar TI',
+      color: '#3B82F6',
+      due: 'Jumat, 13:00',
+      done: false
+    }
   ]);
 
   const [demoMembers, setDemoMembers] = useState([
@@ -102,14 +137,18 @@ export function LandingSite({
   // Interactive Feature Explorer state ("Fitur")
   const [activeFeature, setActiveFeature] = useState<'tugas' | 'catatan' | 'jadwal' | 'patungan'>('tugas');
   const [demoNoteCheck, setDemoNoteCheck] = useState([true, false, false]);
-  const [demoNoteLine, setDemoNoteLine] = useState('Pelajari kompleksitas Binary Search O(log n) sebelum kuis Kamis.');
+  const [demoNoteLine, setDemoNoteLine] = useState(
+    'Pelajari kompleksitas Binary Search O(log n) sebelum kuis Kamis.'
+  );
 
   // Interactive FAQ state ("Panduan")
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   // Interactive Contact form ("Kontak")
   const [contactTopic, setContactTopic] = useState<'fitur' | 'bug' | 'kampus'>('fitur');
-  const [contactName, setContactName] = useState(profile.name !== 'Mahasiswa Baru' ? profile.name : '');
+  const [contactName, setContactName] = useState(
+    profile.name !== 'Mahasiswa Baru' ? profile.name : ''
+  );
   const [contactEmail, setContactEmail] = useState(profile.email || '');
   const [contactMsg, setContactMsg] = useState('');
   const [contactSent, setContactSent] = useState(false);
@@ -129,38 +168,50 @@ export function LandingSite({
     setContactMsg('');
   };
 
+  const isDark = resolvedTheme === 'dark';
+
   return (
     <div
       className="flex min-h-[100dvh] flex-col"
       style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--ink)' }}
     >
-      {/* TOP MULTI-PAGE NAVBAR: Logo Left · Page Links Center · Theme + Masuk + Workspace Right */}
+      {/* FLOATING BORDERLESS HEADER: Pure black top with subtle scroll fade, floating center capsule pill */}
       <header
-        className="sticky top-0 z-40 border-b backdrop-blur-md"
+        className="sticky top-0 z-40 pt-3.5 pb-3"
         style={{
-          backgroundColor:
-            resolvedTheme === 'dark' ? 'rgba(12, 15, 23, 0.86)' : 'rgba(248, 250, 252, 0.86)',
-          borderColor: 'var(--border)'
+          background: isDark
+            ? 'linear-gradient(to bottom, rgba(7, 7, 8, 0.92) 15%, rgba(7, 7, 8, 0) 100%)'
+            : 'linear-gradient(to bottom, rgba(248, 250, 252, 0.92) 15%, rgba(248, 250, 252, 0) 100%)'
         }}
       >
-        <div className="mx-auto flex h-16 w-full max-w-[1140px] items-center justify-between gap-3 px-4 sm:px-7">
-          {/* Left: Kala v5 Bound-Spine Logo */}
+        <div className="mx-auto flex w-full max-w-[1160px] items-center justify-between gap-3 px-4 sm:px-7">
+          {/* Left: Floating Kala Logo Capsule */}
           <button
             type="button"
             onClick={() => onNavigatePage('beranda')}
             aria-label="Kala - Beranda"
-            className="inline-flex shrink-0 items-center overflow-visible py-1"
+            className="inline-flex h-11 shrink-0 items-center overflow-visible rounded-full border px-3.5 backdrop-blur-xl transition-transform active:scale-95"
+            style={{
+              backgroundColor: isDark ? 'rgba(14, 14, 17, 0.82)' : 'rgba(255, 255, 255, 0.86)',
+              borderColor: 'var(--border)',
+              boxShadow: isDark
+                ? '0 10px 30px rgba(0, 0, 0, 0.55)'
+                : '0 8px 24px rgba(15, 23, 42, 0.06)'
+            }}
           >
-            <KalaLogo playIntroOnce theme={resolvedTheme} height={29} />
+            <KalaLogo playIntroOnce theme={resolvedTheme} height={26} />
           </button>
 
-          {/* Center: Multi-Page Pill Navigation (Desktop) */}
+          {/* Center: Floating Navigation Capsule Pill (5 Expanded Menus) */}
           <nav
-            aria-label="Halaman utama Kala"
-            className="hidden items-center gap-1 rounded-full border p-1 md:flex"
+            aria-label="Menu halaman Kala"
+            className="hidden items-center gap-1 rounded-full border p-1.5 backdrop-blur-xl md:flex"
             style={{
-              backgroundColor: 'var(--bg-sidebar)',
-              borderColor: 'var(--border)'
+              backgroundColor: isDark ? 'rgba(14, 14, 17, 0.84)' : 'rgba(255, 255, 255, 0.88)',
+              borderColor: 'var(--border)',
+              boxShadow: isDark
+                ? '0 14px 36px rgba(0, 0, 0, 0.62)'
+                : '0 10px 28px rgba(15, 23, 42, 0.07)'
             }}
           >
             {NAV_PAGES.map((item) => {
@@ -180,7 +231,7 @@ export function LandingSite({
                       transition={{ type: 'spring', stiffness: 460, damping: 36 }}
                       className="absolute inset-0 -z-10 rounded-full border"
                       style={{
-                        backgroundColor: 'var(--bg-surface)',
+                        backgroundColor: 'var(--bg-subtle)',
                         borderColor: 'var(--border)'
                       }}
                     />
@@ -191,8 +242,17 @@ export function LandingSite({
             })}
           </nav>
 
-          {/* Right: Theme Customizer + Login ("Masuk") + Enter Workspace */}
-          <div className="flex shrink-0 items-center gap-2">
+          {/* Right: Floating Action Cluster (Theme + Masuk + Ruang Kerja) */}
+          <div
+            className="flex shrink-0 items-center gap-1.5 rounded-full border p-1.5 backdrop-blur-xl"
+            style={{
+              backgroundColor: isDark ? 'rgba(14, 14, 17, 0.84)' : 'rgba(255, 255, 255, 0.88)',
+              borderColor: 'var(--border)',
+              boxShadow: isDark
+                ? '0 10px 30px rgba(0, 0, 0, 0.55)'
+                : '0 8px 24px rgba(15, 23, 42, 0.06)'
+            }}
+          >
             <ThemeCustomizerPopover
               mode={themeMode}
               resolvedTheme={resolvedTheme}
@@ -209,16 +269,17 @@ export function LandingSite({
             <button
               type="button"
               onClick={onOpenAuth}
-              className="t-btn t-btn-secondary t-btn-sm !h-9 !px-3.5"
+              className="t-btn t-btn-ghost t-btn-sm !h-8 !rounded-full !px-3"
+              style={{ color: 'var(--ink)' }}
             >
               {profile.isLoggedIn ? (
                 <>
                   <CharacterAvatar
                     dicebear={profile.dicebear || DEFAULT_DICEBEAR_CONFIG}
                     name={profile.name}
-                    size={20}
+                    size={19}
                   />
-                  <span className="hidden max-w-[96px] truncate sm:inline">{profile.name}</span>
+                  <span className="hidden max-w-[92px] truncate sm:inline">{profile.name}</span>
                   <ShieldCheck className="h-3.5 w-3.5" style={{ color: 'var(--ok)' }} />
                 </>
               ) : (
@@ -231,8 +292,8 @@ export function LandingSite({
 
             <button
               type="button"
-              onClick={onEnterWorkspace}
-              className="t-btn t-btn-primary t-btn-sm !h-9 !px-4"
+              onClick={() => onEnterWorkspace()}
+              className="t-btn t-btn-primary t-btn-sm !h-8 !rounded-full !px-3.5"
             >
               <span>Ruang Kerja</span>
               <ArrowRight className="h-3.5 w-3.5" />
@@ -240,35 +301,40 @@ export function LandingSite({
           </div>
         </div>
 
-        {/* Mobile Multi-Page Tab Strip */}
-        <div
-          className="flex items-center justify-center gap-1 border-t px-3 py-1.5 md:hidden"
-          style={{ borderColor: 'var(--rule)', backgroundColor: 'var(--bg-sidebar)' }}
-        >
-          {NAV_PAGES.map((item) => {
-            const active = page === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => onNavigatePage(item.id)}
-                className="flex-1 rounded-full py-1 text-center text-[12px] font-medium transition-colors"
-                style={{
-                  backgroundColor: active ? 'var(--bg-surface)' : 'transparent',
-                  color: active ? 'var(--ink)' : 'var(--ink-muted)'
-                }}
-              >
-                {item.label}
-              </button>
-            );
-          })}
+        {/* Mobile Floating Capsule Strip */}
+        <div className="mx-auto mt-2.5 px-4 md:hidden">
+          <div
+            className="flex items-center justify-between gap-0.5 overflow-x-auto rounded-full border p-1 backdrop-blur-xl"
+            style={{
+              backgroundColor: isDark ? 'rgba(14, 14, 17, 0.88)' : 'rgba(255, 255, 255, 0.9)',
+              borderColor: 'var(--border)'
+            }}
+          >
+            {NAV_PAGES.map((item) => {
+              const active = page === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => onNavigatePage(item.id)}
+                  className="flex-1 rounded-full px-2.5 py-1 text-center text-[11.5px] font-medium whitespace-nowrap transition-colors"
+                  style={{
+                    backgroundColor: active ? 'var(--bg-subtle)' : 'transparent',
+                    color: active ? 'var(--ink)' : 'var(--ink-muted)'
+                  }}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </header>
 
-      {/* DISTINCT PER-PAGE STAGE (No bloated single-page scroll!) */}
-      <main className="mx-auto flex w-full max-w-[1140px] flex-1 flex-col justify-center px-4 py-8 sm:px-7 lg:py-12">
+      {/* MAIN PAGE STAGE */}
+      <main className="mx-auto w-full max-w-[1160px] flex-1 px-4 pt-8 pb-16 sm:px-7 lg:pt-12 lg:pb-24">
         <AnimatePresence mode="wait" initial={false}>
-          {/* ==================== PAGE 1: BERANDA ==================== */}
+          {/* ==================== PAGE 1: BERANDA (COMPLETE 4-SECTION FLAGSHIP) ==================== */}
           {page === 'beranda' && (
             <motion.div
               key="page-beranda"
@@ -276,333 +342,618 @@ export function LandingSite({
               animate={{ opacity: 1, y: 0 }}
               exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
               transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
-              className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-10"
+              className="space-y-20 lg:space-y-24"
             >
-              {/* Left 6 Cols: Editorial Pitch */}
-              <div className="space-y-5 lg:col-span-6">
-                <div className="inline-flex items-center gap-2 rounded-full border px-3 py-1 text-[12px] font-medium"
-                  style={{
-                    backgroundColor: 'var(--bg-surface)',
-                    borderColor: 'var(--border)',
-                    color: 'var(--ink-muted)'
-                  }}
-                >
-                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: 'var(--accent)' }} />
-                  <span>Ruang kerja mahasiswa · Offline-first &amp; bebas jeda</span>
+              {/* SECTION 1: HERO + INTERACTIVE MINI-PLAYGROUND (No pill badge above headline!) */}
+              <section className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-12">
+                <div className="space-y-5 lg:col-span-6">
+                  <h1 className="font-serif-editorial text-[40px] leading-[1.05] tracking-[-0.02em] sm:text-[54px]">
+                    Tenggat kuliah, catatan blok, dan patungan dalam satu meja rapi.
+                  </h1>
+
+                  <p
+                    className="max-w-[520px] text-[15.5px] leading-relaxed"
+                    style={{ color: 'var(--ink-muted)' }}
+                  >
+                    Dirancang untuk ritme kuliah harian: catat tugas beserta link pengumpulan, susun rangkuman materi ala Notion, kelola folder mata kuliah KRS, hingga hitung cicilan patungan kelompok tanpa ribet.
+                  </p>
+
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => onEnterWorkspace()}
+                      className="t-btn t-btn-primary !h-11 !px-5 !text-[14.5px]"
+                    >
+                      <span>Buka Ruang Kerja</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => onNavigatePage('fitur')}
+                      className="t-btn t-btn-secondary !h-11 !px-5 !text-[14.5px]"
+                    >
+                      <span>Lihat Semua Fitur</span>
+                    </button>
+                  </div>
+
+                  <div
+                    className="grid grid-cols-3 gap-4 border-t pt-5"
+                    style={{ borderColor: 'var(--rule)' }}
+                  >
+                    <div>
+                      <div className="num text-[19px] font-semibold">5 Modul</div>
+                      <div className="text-[12px]" style={{ color: 'var(--ink-muted)' }}>
+                        Tugas, Catatan, KRS, Patungan, Fokus
+                      </div>
+                    </div>
+                    <div>
+                      <div className="num text-[19px] font-semibold">Cicil 50%</div>
+                      <div className="text-[12px]" style={{ color: 'var(--ink-muted)' }}>
+                        Hitung patungan &amp; rekap WA
+                      </div>
+                    </div>
+                    <div>
+                      <div className="num text-[19px] font-semibold">PWA</div>
+                      <div className="text-[12px]" style={{ color: 'var(--ink-muted)' }}>
+                        Pasang di Android, iOS &amp; PC
+                      </div>
+                    </div>
+                  </div>
                 </div>
 
-                <h1 className="font-serif-editorial text-[38px] leading-[1.06] tracking-[-0.02em] sm:text-[50px]">
-                  Tenggat kuliah, catatan blok, dan patungan dalam satu meja rapi.
-                </h1>
-
-                <p className="max-w-[520px] text-[15.5px] leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
-                  Dirancang untuk ritme kuliah harian: catat tugas beserta link pengumpulan, susun rangkuman materi ala Notion, atur jadwal KRS, hingga hitung cicilan patungan kelompok tanpa pusing.
-                </p>
-
-                <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <button
-                    type="button"
-                    onClick={onEnterWorkspace}
-                    className="t-btn t-btn-primary !h-11 !px-5 !text-[14.5px]"
+                {/* Right 6 Cols: Live Interactive Mini-Playground */}
+                <div className="lg:col-span-6">
+                  <div
+                    className="t-sheet overflow-hidden p-4 sm:p-5"
+                    style={{ boxShadow: 'var(--shadow-sheet)' }}
                   >
-                    <span>Buka Ruang Kerja Sekarang</span>
-                    <ArrowRight className="h-4 w-4" />
-                  </button>
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                      <span
+                        className="text-[11.5px] font-semibold tracking-wide uppercase"
+                        style={{ color: 'var(--ink-faint)' }}
+                      >
+                        Simulasi Langsung
+                      </span>
+
+                      <div
+                        className="inline-flex rounded-xl border p-1"
+                        style={{ backgroundColor: 'var(--bg-sidebar)', borderColor: 'var(--border)' }}
+                      >
+                        {(
+                          [
+                            { id: 'tasks' as const, label: 'Tugas' },
+                            { id: 'patungan' as const, label: 'Cicil Patungan' },
+                            { id: 'avatar' as const, label: 'Karakter' }
+                          ]
+                        ).map((t) => {
+                          const active = heroTab === t.id;
+                          return (
+                            <button
+                              key={t.id}
+                              type="button"
+                              onClick={() => setHeroTab(t.id)}
+                              className="rounded-lg px-2.5 py-1 text-[12px] font-medium transition-colors"
+                              style={{
+                                backgroundColor: active ? 'var(--bg-surface)' : 'transparent',
+                                color: active ? 'var(--ink)' : 'var(--ink-muted)'
+                              }}
+                            >
+                              {t.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <AnimatePresence mode="wait" initial={false}>
+                      {heroTab === 'tasks' && (
+                        <motion.div
+                          key="demo-tasks"
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -6 }}
+                          transition={{ duration: 0.16 }}
+                          className="space-y-3"
+                        >
+                          <div
+                            className="flex items-center justify-between rounded-xl border px-3.5 py-2.5"
+                            style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border)' }}
+                          >
+                            <div>
+                              <div className="text-[12px]" style={{ color: 'var(--ink-muted)' }}>
+                                Klik tugas di bawah untuk menandai selesai
+                              </div>
+                              <div className="num text-[20px] font-semibold">{demoDonePct}% selesai</div>
+                            </div>
+                            <div
+                              className="h-2 w-28 overflow-hidden rounded-full"
+                              style={{ backgroundColor: 'var(--border)' }}
+                            >
+                              <div
+                                className="h-full rounded-full transition-all duration-300"
+                                style={{ width: `${demoDonePct}%`, backgroundColor: 'var(--accent)' }}
+                              />
+                            </div>
+                          </div>
+
+                          <div
+                            className="divide-y overflow-hidden rounded-xl border"
+                            style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-surface)' }}
+                          >
+                            {demoTasks.map((t) => (
+                              <div
+                                key={t.id}
+                                onClick={() =>
+                                  setDemoTasks((prev) =>
+                                    prev.map((x) => (x.id === t.id ? { ...x, done: !x.done } : x))
+                                  )
+                                }
+                                className="hover-row flex cursor-pointer items-center justify-between gap-3 px-3.5 py-3 transition-colors"
+                                style={{ borderColor: 'var(--rule)' }}
+                              >
+                                <div className="flex min-w-0 items-center gap-3">
+                                  <TaskCheckbox
+                                    checked={t.done}
+                                    onToggle={() =>
+                                      setDemoTasks((prev) =>
+                                        prev.map((x) => (x.id === t.id ? { ...x, done: !x.done } : x))
+                                      )
+                                    }
+                                    label={t.title}
+                                  />
+                                  <div className="min-w-0">
+                                    <div
+                                      className="truncate text-[13.5px] font-medium"
+                                      style={{
+                                        textDecoration: t.done ? 'line-through' : undefined,
+                                        color: t.done ? 'var(--ink-muted)' : 'var(--ink)'
+                                      }}
+                                    >
+                                      {t.title}
+                                    </div>
+                                    <div
+                                      className="flex items-center gap-1.5 text-[11.5px]"
+                                      style={{ color: 'var(--ink-muted)' }}
+                                    >
+                                      <span
+                                        className="h-2 w-2 rounded-full"
+                                        style={{ backgroundColor: t.color }}
+                                      />
+                                      <span>{t.course}</span>
+                                    </div>
+                                  </div>
+                                </div>
+                                <span className="t-pill t-pill-neutral num shrink-0">{t.due}</span>
+                              </div>
+                            ))}
+                          </div>
+                        </motion.div>
+                      )}
+
+                      {heroTab === 'patungan' && (
+                        <motion.div
+                          key="demo-patungan"
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -6 }}
+                          transition={{ duration: 0.16 }}
+                          className="space-y-3"
+                        >
+                          <div
+                            className="rounded-xl border p-3.5"
+                            style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border)' }}
+                          >
+                            <div className="flex items-baseline justify-between">
+                              <span className="text-[13.5px] font-semibold">Print &amp; Jilid Makalah</span>
+                              <span
+                                className="num text-[13px] font-semibold"
+                                style={{ color: 'var(--accent-ink)' }}
+                              >
+                                {formatRp(demoCollected)} / {formatRp(demoTotal)}
+                              </span>
+                            </div>
+                            <div
+                              className="mt-2 h-2 w-full overflow-hidden rounded-full"
+                              style={{ backgroundColor: 'var(--border)' }}
+                            >
+                              <div
+                                className="h-full rounded-full transition-all duration-300"
+                                style={{
+                                  width: `${Math.round((demoCollected / demoTotal) * 100)}%`,
+                                  backgroundColor: 'var(--accent)'
+                                }}
+                              />
+                            </div>
+                          </div>
+
+                          <div
+                            className="divide-y overflow-hidden rounded-xl border"
+                            style={{ borderColor: 'var(--border)' }}
+                          >
+                            {demoMembers.map((m) => {
+                              const isFull = m.paid >= m.share;
+                              const isHalf = m.paid > 0 && m.paid < m.share;
+                              return (
+                                <div
+                                  key={m.name}
+                                  className="flex items-center justify-between gap-2 px-3.5 py-2.5"
+                                  style={{ borderColor: 'var(--rule)' }}
+                                >
+                                  <div className="flex items-center gap-2.5">
+                                    <CharacterAvatar name={m.name} size={28} />
+                                    <div>
+                                      <div className="text-[13px] font-medium">{m.name}</div>
+                                      <div
+                                        className="num text-[11px]"
+                                        style={{ color: isHalf ? 'var(--warn)' : 'var(--ink-muted)' }}
+                                      >
+                                        {isFull
+                                          ? `Lunas ${formatRp(m.share)}`
+                                          : isHalf
+                                            ? `Cicil ${formatRp(m.paid)} · sisa ${formatRp(m.share - m.paid)}`
+                                            : `Belum bayar (${formatRp(m.share)})`}
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="flex items-center gap-1.5">
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setDemoMembers((prev) =>
+                                          prev.map((x) =>
+                                            x.name === m.name ? { ...x, paid: 7500 } : x
+                                          )
+                                        )
+                                      }
+                                      className="t-pill t-pill-accent cursor-pointer transition-transform active:scale-95"
+                                    >
+                                      1/2
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        setDemoMembers((prev) =>
+                                          prev.map((x) =>
+                                            x.name === m.name
+                                              ? { ...x, paid: isFull ? 0 : x.share }
+                                              : x
+                                          )
+                                        )
+                                      }
+                                      className={`t-pill cursor-pointer transition-transform active:scale-95 ${
+                                        isFull ? 't-pill-ok' : 't-pill-neutral'
+                                      }`}
+                                    >
+                                      {isFull ? 'Lunas ✓' : 'Lunasi'}
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </motion.div>
+                      )}
+
+                      {heroTab === 'avatar' && (
+                        <motion.div
+                          key="demo-avatar"
+                          initial={{ opacity: 0, y: 6 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -6 }}
+                          transition={{ duration: 0.16 }}
+                          className="flex flex-col items-center rounded-xl border p-5 text-center"
+                          style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border)' }}
+                        >
+                          <DiceBearAvatar
+                            config={demoAvatar}
+                            size={88}
+                            alt="Pratinjau avatar mahasiswa"
+                            className="ring-2 ring-[var(--border)]"
+                          />
+
+                          <div className="mt-3 flex flex-wrap justify-center gap-1.5">
+                            {(Object.keys(DICEBEAR_STYLES) as DiceBearStyleId[]).map((st) => (
+                              <button
+                                key={st}
+                                type="button"
+                                onClick={() =>
+                                  setDemoAvatar((prev) => ({ ...prev, style: st, overrides: {} }))
+                                }
+                                className={`t-pill cursor-pointer ${
+                                  demoAvatar.style === st ? 't-pill-accent' : 't-pill-neutral'
+                                }`}
+                              >
+                                {DICEBEAR_STYLES[st].label}
+                              </button>
+                            ))}
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => setDemoAvatar((prev) => randomizeDiceBearConfig(prev))}
+                            className="t-btn t-btn-secondary t-btn-sm mt-3.5"
+                          >
+                            <Shuffle className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
+                            <span>Acak Ekspresi &amp; Rambut</span>
+                          </button>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+                </div>
+              </section>
+
+              {/* SECTION 2: 6-CARD BENTO GRID SHOWCASE */}
+              <section className="space-y-6">
+                <div className="flex flex-wrap items-end justify-between gap-4">
+                  <div className="max-w-[620px]">
+                    <span
+                      className="text-[12px] font-semibold tracking-wide uppercase"
+                      style={{ color: 'var(--accent)' }}
+                    >
+                      Dirancang Menyeluruh
+                    </span>
+                    <h2 className="font-serif-editorial mt-1 text-[32px] leading-tight sm:text-[40px]">
+                      Bukan sekadar daftar centang. Semua alat kuliah menyatu.
+                    </h2>
+                  </div>
 
                   <button
                     type="button"
                     onClick={() => onNavigatePage('fitur')}
-                    className="t-btn t-btn-secondary !h-11 !px-5 !text-[14.5px]"
+                    className="inline-flex items-center gap-1.5 text-[13.5px] font-medium hover:underline"
+                    style={{ color: 'var(--ink-muted)' }}
                   >
-                    <span>Jelajahi Fitur</span>
+                    <span>Eksplorasi modul lengkap</span>
+                    <ArrowUpRight className="h-4 w-4" />
                   </button>
                 </div>
 
-                <div
-                  className="grid grid-cols-3 gap-3 border-t pt-5"
-                  style={{ borderColor: 'var(--rule)' }}
-                >
-                  <div>
-                    <div className="num text-[18px] font-semibold">0 ms</div>
-                    <div className="text-[12px]" style={{ color: 'var(--ink-muted)' }}>
-                      Tersimpan instan lokal
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
+                  {/* Bento 1 (7 cols): Tasks + Attachments + Undo */}
+                  <div className="t-sheet flex flex-col justify-between p-6 md:col-span-7">
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-xl"
+                          style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent-ink)' }}
+                        >
+                          <CheckSquare className="h-4.5 w-4.5" />
+                        </span>
+                        <span className="t-pill t-pill-neutral">Daftar + Papan Kanban</span>
+                      </div>
+                      <h3 className="mt-4 text-[18px] font-semibold">
+                        Tenggat Tugas, Sub-Langkah, &amp; Tempat Menaruh Tautan File
+                      </h3>
+                      <p className="mt-1.5 text-[13.5px] leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+                        Simpan link Google Drive, repositori GitHub, atau dokumen LMS langsung di dalam kartu tugas. Dilengkapi proteksi tombol <strong>Urungkan</strong> saat menghapus tautan maupun tugas.
+                      </p>
                     </div>
-                  </div>
-                  <div>
-                    <div className="num text-[18px] font-semibold">Cicil 50%</div>
-                    <div className="text-[12px]" style={{ color: 'var(--ink-muted)' }}>
-                      Patungan &amp; rekap WA
-                    </div>
-                  </div>
-                  <div>
-                    <div className="num text-[18px] font-semibold">PWA</div>
-                    <div className="text-[12px]" style={{ color: 'var(--ink-muted)' }}>
-                      Siap pasang di HP/PC
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Right 6 Cols: Live Interactive Mini-Playground */}
-              <div className="lg:col-span-6">
-                <div
-                  className="t-sheet overflow-hidden p-4 sm:p-5"
-                  style={{ boxShadow: 'var(--shadow-sheet)' }}
-                >
-                  <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[12px] font-semibold tracking-wide uppercase" style={{ color: 'var(--ink-faint)' }}>
-                      Coba Interaktif Langsung
-                    </span>
 
                     <div
-                      className="inline-flex rounded-xl border p-1"
-                      style={{ backgroundColor: 'var(--bg-sidebar)', borderColor: 'var(--border)' }}
+                      className="mt-5 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-[12.5px]"
+                      style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border)' }}
                     >
-                      {(
-                        [
-                          { id: 'tasks' as const, label: 'Tugas' },
-                          { id: 'patungan' as const, label: 'Cicil Patungan' },
-                          { id: 'avatar' as const, label: 'Karakter' }
-                        ]
-                      ).map((t) => {
-                        const active = heroTab === t.id;
-                        return (
-                          <button
-                            key={t.id}
-                            type="button"
-                            onClick={() => setHeroTab(t.id)}
-                            className="rounded-lg px-2.5 py-1 text-[12px] font-medium transition-colors"
-                            style={{
-                              backgroundColor: active ? 'var(--bg-surface)' : 'transparent',
-                              color: active ? 'var(--ink)' : 'var(--ink-muted)'
-                            }}
-                          >
-                            {t.label}
-                          </button>
-                        );
-                      })}
+                      <span className="flex items-center gap-2 font-medium">
+                        <Paperclip className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
+                        <span>Laporan_Modul4_Final.pdf</span>
+                      </span>
+                      <span className="t-pill t-pill-urgent num">Besok, 23:59</span>
                     </div>
                   </div>
 
-                  <AnimatePresence mode="wait" initial={false}>
-                    {heroTab === 'tasks' && (
-                      <motion.div
-                        key="demo-tasks"
-                        initial={{ opacity: 0, y: 6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -6 }}
-                        transition={{ duration: 0.16 }}
-                        className="space-y-3"
+                  {/* Bento 2 (5 cols): Patungan Cicilan */}
+                  <div className="t-sheet flex flex-col justify-between p-6 md:col-span-5">
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-xl"
+                          style={{ backgroundColor: 'var(--warn-soft)', color: 'var(--warn)' }}
+                        >
+                          <Coins className="h-4.5 w-4.5" />
+                        </span>
+                        <span className="t-pill t-pill-warn">Cicil Bertahap</span>
+                      </div>
+                      <h3 className="mt-4 text-[18px] font-semibold">
+                        Patungan Kelompok &amp; Bayar Setengah Dulu
+                      </h3>
+                      <p className="mt-1.5 text-[13.5px] leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+                        Tidak semua teman langsung bayar lunas. Catat pembayaran 50% hari ini, sisa kekurangannya besok, lalu salin rekap otomatis ke grup WhatsApp.
+                      </p>
+                    </div>
+
+                    <div className="mt-5 flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-[12px]"
+                      style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border)' }}
+                    >
+                      <span>Bima · Cicil Rp7.500</span>
+                      <span className="num font-semibold" style={{ color: 'var(--warn)' }}>
+                        Sisa Rp7.500
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Bento 3 (4 cols): Block Notes */}
+                  <div className="t-sheet flex flex-col justify-between p-5 md:col-span-4">
+                    <div>
+                      <span
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-xl"
+                        style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--ink)' }}
                       >
-                        <div
-                          className="flex items-center justify-between rounded-xl border px-3.5 py-2.5"
-                          style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border)' }}
-                        >
-                          <div>
-                            <div className="text-[12px]" style={{ color: 'var(--ink-muted)' }}>
-                              Progres simulasi (klik kotak centang)
-                            </div>
-                            <div className="num text-[20px] font-semibold">{demoDonePct}% selesai</div>
-                          </div>
-                          <div className="h-2 w-28 overflow-hidden rounded-full" style={{ backgroundColor: 'var(--border)' }}>
-                            <div
-                              className="h-full rounded-full transition-all duration-300"
-                              style={{ width: `${demoDonePct}%`, backgroundColor: 'var(--accent)' }}
-                            />
-                          </div>
-                        </div>
+                        <FileText className="h-4.5 w-4.5" />
+                      </span>
+                      <h3 className="mt-3.5 text-[16.5px] font-semibold">Catatan Blok Ketik "/"</h3>
+                      <p className="mt-1 text-[13px] leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+                        Susun heading, checklist belajar ujian, potongan kode, rumus, hingga ekspor bersih ke file Markdown (<code>.md</code>).
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onEnterWorkspace('notes')}
+                      className="mt-4 inline-flex items-center gap-1 text-[12.5px] font-semibold hover:underline"
+                      style={{ color: 'var(--accent-ink)' }}
+                    >
+                      <span>Buka Catatan</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
 
-                        <div
-                          className="divide-y rounded-xl border overflow-hidden"
-                          style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-surface)' }}
-                        >
-                          {demoTasks.map((t) => (
-                            <div
-                              key={t.id}
-                              onClick={() =>
-                                setDemoTasks((prev) =>
-                                  prev.map((x) => (x.id === t.id ? { ...x, done: !x.done } : x))
-                                )
-                              }
-                              className="hover-row flex cursor-pointer items-center justify-between gap-3 px-3.5 py-3 transition-colors"
-                              style={{ borderColor: 'var(--rule)' }}
-                            >
-                              <div className="flex min-w-0 items-center gap-3">
-                                <TaskCheckbox
-                                  checked={t.done}
-                                  onToggle={() =>
-                                    setDemoTasks((prev) =>
-                                      prev.map((x) => (x.id === t.id ? { ...x, done: !x.done } : x))
-                                    )
-                                  }
-                                  label={t.title}
-                                />
-                                <div className="min-w-0">
-                                  <div
-                                    className="truncate text-[13.5px] font-medium"
-                                    style={{
-                                      textDecoration: t.done ? 'line-through' : undefined,
-                                      color: t.done ? 'var(--ink-muted)' : 'var(--ink)'
-                                    }}
-                                  >
-                                    {t.title}
-                                  </div>
-                                  <div className="flex items-center gap-1.5 text-[11.5px]" style={{ color: 'var(--ink-muted)' }}>
-                                    <span className="h-2 w-2 rounded-full" style={{ backgroundColor: t.color }} />
-                                    <span>{t.course}</span>
-                                  </div>
-                                </div>
-                              </div>
-                              <span className="t-pill t-pill-neutral num shrink-0">{t.due}</span>
-                            </div>
-                          ))}
-                        </div>
-                      </motion.div>
-                    )}
-
-                    {heroTab === 'patungan' && (
-                      <motion.div
-                        key="demo-patungan"
-                        initial={{ opacity: 0, y: 6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -6 }}
-                        transition={{ duration: 0.16 }}
-                        className="space-y-3"
+                  {/* Bento 4 (4 cols): Sidebar KRS & Calendar */}
+                  <div className="t-sheet flex flex-col justify-between p-5 md:col-span-4">
+                    <div>
+                      <span
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-xl"
+                        style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--ink)' }}
                       >
-                        <div
-                          className="rounded-xl border p-3.5"
-                          style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border)' }}
+                        <Folder className="h-4.5 w-4.5" />
+                      </span>
+                      <h3 className="mt-3.5 text-[16.5px] font-semibold">Folder KRS di Sidebar</h3>
+                      <p className="mt-1 text-[13px] leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+                        Tambah, pilih, dan kelompokkan mata kuliah beserta jumlah SKS langsung dari sidebar yang bisa dilipat halus ala Gemini.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onEnterWorkspace('calendar')}
+                      className="mt-4 inline-flex items-center gap-1 text-[12.5px] font-semibold hover:underline"
+                      style={{ color: 'var(--accent-ink)' }}
+                    >
+                      <span>Lihat Kalender</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+
+                  {/* Bento 5 (4 cols): Command Palette + Right Click Pin + Focus Pod */}
+                  <div className="t-sheet flex flex-col justify-between p-5 md:col-span-4">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-xl"
+                          style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--ink)' }}
                         >
-                          <div className="flex items-baseline justify-between">
-                            <span className="text-[13.5px] font-semibold">Print &amp; Jilid Makalah</span>
-                            <span className="num text-[13px] font-semibold" style={{ color: 'var(--accent-ink)' }}>
-                              {formatRp(demoCollected)} / {formatRp(demoTotal)}
-                            </span>
-                          </div>
-                          <div className="mt-2 h-2 w-full overflow-hidden rounded-full" style={{ backgroundColor: 'var(--border)' }}>
-                            <div
-                              className="h-full rounded-full transition-all duration-300"
-                              style={{
-                                width: `${Math.round((demoCollected / demoTotal) * 100)}%`,
-                                backgroundColor: 'var(--accent)'
-                              }}
-                            />
-                          </div>
-                        </div>
-
-                        <div
-                          className="divide-y rounded-xl border overflow-hidden"
-                          style={{ borderColor: 'var(--border)' }}
+                          <Search className="h-4.5 w-4.5" />
+                        </span>
+                        <span
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-xl"
+                          style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--ink)' }}
                         >
-                          {demoMembers.map((m) => {
-                            const isFull = m.paid >= m.share;
-                            const isHalf = m.paid > 0 && m.paid < m.share;
-                            return (
-                              <div
-                                key={m.name}
-                                className="flex items-center justify-between gap-2 px-3.5 py-2.5"
-                                style={{ borderColor: 'var(--rule)' }}
-                              >
-                                <div className="flex items-center gap-2.5">
-                                  <CharacterAvatar name={m.name} size={28} />
-                                  <div>
-                                    <div className="text-[13px] font-medium">{m.name}</div>
-                                    <div className="num text-[11px]" style={{ color: isHalf ? 'var(--warn)' : 'var(--ink-muted)' }}>
-                                      {isFull
-                                        ? `Lunas ${formatRp(m.share)}`
-                                        : isHalf
-                                          ? `Cicil ${formatRp(m.paid)} · sisa ${formatRp(m.share - m.paid)}`
-                                          : `Belum bayar (${formatRp(m.share)})`}
-                                    </div>
-                                  </div>
-                                </div>
-
-                                <div className="flex items-center gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setDemoMembers((prev) =>
-                                        prev.map((x) =>
-                                          x.name === m.name ? { ...x, paid: 7500 } : x
-                                        )
-                                      )
-                                    }
-                                    className="t-pill t-pill-accent cursor-pointer transition-transform active:scale-95"
-                                  >
-                                    1/2
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      setDemoMembers((prev) =>
-                                        prev.map((x) =>
-                                          x.name === m.name
-                                            ? { ...x, paid: isFull ? 0 : x.share }
-                                            : x
-                                        )
-                                      )
-                                    }
-                                    className={`t-pill cursor-pointer transition-transform active:scale-95 ${
-                                      isFull ? 't-pill-ok' : 't-pill-neutral'
-                                    }`}
-                                  >
-                                    {isFull ? 'Lunas ✓' : 'Lunasi'}
-                                  </button>
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </motion.div>
-                    )}
-
-                    {heroTab === 'avatar' && (
-                      <motion.div
-                        key="demo-avatar"
-                        initial={{ opacity: 0, y: 6 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -6 }}
-                        transition={{ duration: 0.16 }}
-                        className="flex flex-col items-center rounded-xl border p-5 text-center"
-                        style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border)' }}
-                      >
-                        <DiceBearAvatar
-                          config={demoAvatar}
-                          size={88}
-                          alt="Pratinjau avatar mahasiswa"
-                          className="ring-2 ring-[var(--border)]"
-                        />
-
-                        <div className="mt-3 flex flex-wrap justify-center gap-1.5">
-                          {(Object.keys(DICEBEAR_STYLES) as DiceBearStyleId[]).map((st) => (
-                            <button
-                              key={st}
-                              type="button"
-                              onClick={() =>
-                                setDemoAvatar((prev) => ({ ...prev, style: st, overrides: {} }))
-                              }
-                              className={`t-pill cursor-pointer ${
-                                demoAvatar.style === st ? 't-pill-accent' : 't-pill-neutral'
-                              }`}
-                            >
-                              {DICEBEAR_STYLES[st].label}
-                            </button>
-                          ))}
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => setDemoAvatar((prev) => randomizeDiceBearConfig(prev))}
-                          className="t-btn t-btn-secondary t-btn-sm mt-3.5"
-                        >
-                          <Shuffle className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
-                          <span>Acak Ekspresi &amp; Rambut</span>
-                        </button>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
+                          <Pin className="h-4 w-4" />
+                        </span>
+                      </div>
+                      <h3 className="mt-3.5 text-[16.5px] font-semibold">Ctrl+K &amp; Klik Kanan Sematkan</h3>
+                      <p className="mt-1 text-[13px] leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+                        Lompat antar halaman dalam 0ms, sematkan tugas krusial ke sidebar lewat klik kanan, dan geser bebas pod fokus 25 menit.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => onNavigatePage('panduan')}
+                      className="mt-4 inline-flex items-center gap-1 text-[12.5px] font-semibold hover:underline"
+                      style={{ color: 'var(--accent-ink)' }}
+                    >
+                      <span>Lihat Pintasan</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
                 </div>
-              </div>
+              </section>
+
+              {/* SECTION 3: BEFORE VS AFTER STUDENT REALITY */}
+              <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
+                <div className="space-y-3 lg:col-span-4">
+                  <span
+                    className="text-[12px] font-semibold tracking-wide uppercase"
+                    style={{ color: 'var(--accent)' }}
+                  >
+                    Kenapa Kala Dibuat
+                  </span>
+                  <h2 className="font-serif-editorial text-[30px] leading-tight sm:text-[36px]">
+                    Berhenti kehilangan link tugas di tumpukan chat grup.
+                  </h2>
+                  <p className="text-[14px] leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+                    Kebanyakan mahasiswa memakai 4 aplikasi terpisah untuk jadwal, catatan, pengingat deadline, dan hitung-hitungan iuran kelompok. Kala menyatukannya tanpa terasa penuh teks.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-8">
+                  <div
+                    className="rounded-2xl border p-5"
+                    style={{ backgroundColor: 'var(--bg-sidebar)', borderColor: 'var(--border)' }}
+                  >
+                    <div className="text-[12.5px] font-semibold" style={{ color: 'var(--urgent)' }}>
+                      Cara Lama yang Melelahkan
+                    </div>
+                    <ul className="mt-3.5 space-y-2.5 text-[13.5px]" style={{ color: 'var(--ink-muted)' }}>
+                      {[
+                        'Link pengumpulan Drive tenggelam di grup WhatsApp kelas.',
+                        'Baru sadar ada kuis atau tugas praktikum H-2 jam sebelum tenggat.',
+                        'Canggung menagih teman yang baru bayar setengah uang fotokopi/makalah.',
+                        'Catatan materi UTS tercecer di banyak file berbeda.'
+                      ].map((line) => (
+                        <li key={line} className="flex items-start gap-2.5">
+                          <X className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--urgent)' }} />
+                          <span>{line}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div
+                    className="rounded-2xl border p-5"
+                    style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border)' }}
+                  >
+                    <div className="text-[12.5px] font-semibold" style={{ color: 'var(--ok)' }}>
+                      Satu Meja Terstruktur di Kala
+                    </div>
+                    <ul className="mt-3.5 space-y-2.5 text-[13.5px]">
+                      {[
+                        'Setiap tugas menyimpan tautan dokumen, sub-langkah, dan pengingat H-1.',
+                        'Klik kanan tugas paling mendesak untuk disematkan tetap di sidebar.',
+                        'Catat cicilan patungan secara akurat lengkap dengan tombol salin rekap WA.',
+                        'Catatan blok tersusun rapi per folder mata kuliah.'
+                      ].map((line) => (
+                        <li key={line} className="flex items-start gap-2.5">
+                          <Check className="mt-0.5 h-4 w-4 shrink-0" style={{ color: 'var(--ok)' }} />
+                          <span>{line}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              </section>
+
+              {/* SECTION 4: CLOSING CTA BANNER */}
+              <section
+                className="t-sheet flex flex-col items-start justify-between gap-6 p-6 sm:flex-row sm:items-center sm:p-8"
+              >
+                <div className="max-w-[560px]">
+                  <h2 className="font-serif-editorial text-[28px] leading-tight sm:text-[34px]">
+                    Siap merapikan semester ini dari hari pertama?
+                  </h2>
+                  <p className="mt-1.5 text-[14px]" style={{ color: 'var(--ink-muted)' }}>
+                    Langsung pakai tanpa instalasi rumit, kustomisasi avatar karaktermu sendiri, dan simpan seluruh jadwal kuliahmu.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={onOpenAuth}
+                    className="t-btn t-btn-secondary !h-10 !px-4"
+                  >
+                    <span>Buat Akun Mahasiswa</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onEnterWorkspace()}
+                    className="t-btn t-btn-primary !h-10 !px-5"
+                  >
+                    <span>Masuk Ruang Kerja</span>
+                    <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
+              </section>
             </motion.div>
           )}
 
@@ -614,26 +965,28 @@ export function LandingSite({
               animate={{ opacity: 1, y: 0 }}
               exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
               transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
-              className="space-y-7"
+              className="space-y-12"
             >
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
-                  <span className="text-[12px] font-semibold tracking-wide uppercase" style={{ color: 'var(--accent)' }}>
+                  <span
+                    className="text-[12px] font-semibold tracking-wide uppercase"
+                    style={{ color: 'var(--accent)' }}
+                  >
                     Modul Ruang Kerja
                   </span>
-                  <h1 className="font-serif-editorial mt-1 text-[34px] leading-tight sm:text-[42px]">
+                  <h1 className="font-serif-editorial mt-1 text-[34px] leading-tight sm:text-[44px]">
                     Empat alat inti yang benar-benar dipakai tiap pekan kuliah.
                   </h1>
                 </div>
 
-                <button type="button" onClick={onEnterWorkspace} className="t-btn t-btn-primary">
+                <button type="button" onClick={() => onEnterWorkspace()} className="t-btn t-btn-primary">
                   <span>Coba di Ruang Kerja</span>
                   <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
 
               <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                {/* Left 5 Cols: Interactive Module Selector */}
                 <div className="space-y-2.5 lg:col-span-5">
                   {(
                     [
@@ -695,7 +1048,6 @@ export function LandingSite({
                   })}
                 </div>
 
-                {/* Right 7 Cols: Interactive Module Stage */}
                 <div className="t-sheet flex flex-col justify-between p-6 lg:col-span-7">
                   {activeFeature === 'tugas' && (
                     <div className="space-y-4">
@@ -717,7 +1069,7 @@ export function LandingSite({
                           <span className="t-pill t-pill-accent">Folder Drive Laporan ↗</span>
                         </div>
                         <p className="pt-1 text-[13px]" style={{ color: 'var(--ink-muted)' }}>
-                          Setiap penghapusan tautan dokumen maupun tugas dilengkapi tombol merah yang jelas serta notifikasi <strong>Urungkan</strong> 1-klik agar tidak takut salah hapus.
+                          Setiap penghapusan tautan dokumen maupun sub-tugas dilengkapi tombol merah yang jelas serta notifikasi <strong>Urungkan</strong> 1-klik agar tidak takut salah hapus.
                         </p>
                       </div>
                     </div>
@@ -743,7 +1095,11 @@ export function LandingSite({
                           aria-label="Contoh baris catatan"
                           className="t-input w-full !text-[13.5px]"
                         />
-                        {['Pahami kompleksitas O(n log n)', 'Latihan trace rekursi', 'Cek format pengumpulan PDF'].map((item, idx) => (
+                        {[
+                          'Pahami kompleksitas O(n log n)',
+                          'Latihan trace rekursi',
+                          'Cek format pengumpulan PDF'
+                        ].map((item, idx) => (
                           <div key={item} className="flex items-center gap-2.5 pt-1">
                             <TaskCheckbox
                               checked={demoNoteCheck[idx]}
@@ -772,17 +1128,40 @@ export function LandingSite({
                       <span className="t-pill t-pill-accent">Folder Mata Kuliah di Sidebar</span>
                       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
                         {[
-                          { name: 'Algoritma & Pemrograman', room: 'Gedung C · R.205', time: '08:00–09:40', color: '#4F46E5' },
-                          { name: 'Kalkulus I', room: 'Gedung A · R.104', time: '10:00–11:40', color: '#146C5E' },
-                          { name: 'Pengantar TI', room: 'Lab Komputer 2', time: '13:30–15:10', color: '#2563EB' },
-                          { name: 'Bahasa Inggris Akademik', room: 'Gedung B · R.108', time: '15:30–17:00', color: '#C2410C' }
+                          {
+                            name: 'Algoritma & Pemrograman',
+                            room: 'Gedung C · R.205',
+                            time: '08:00–09:40',
+                            color: '#6366F1'
+                          },
+                          {
+                            name: 'Kalkulus I',
+                            room: 'Gedung A · R.104',
+                            time: '10:00–11:40',
+                            color: '#10B981'
+                          },
+                          {
+                            name: 'Pengantar TI',
+                            room: 'Lab Komputer 2',
+                            time: '13:30–15:10',
+                            color: '#3B82F6'
+                          },
+                          {
+                            name: 'Bahasa Inggris Akademik',
+                            room: 'Gedung B · R.108',
+                            time: '15:30–17:00',
+                            color: '#F97316'
+                          }
                         ].map((s) => (
                           <div
                             key={s.name}
                             className="flex items-center gap-3 rounded-xl border p-3"
                             style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border)' }}
                           >
-                            <span className="h-8 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: s.color }} />
+                            <span
+                              className="h-8 w-1.5 shrink-0 rounded-full"
+                              style={{ backgroundColor: s.color }}
+                            />
                             <div className="min-w-0">
                               <div className="truncate text-[13px] font-semibold">{s.name}</div>
                               <div className="num text-[11.5px]" style={{ color: 'var(--ink-muted)' }}>
@@ -808,7 +1187,9 @@ export function LandingSite({
                         <div>*Rekap Patungan: Cetak &amp; Jilid Laporan*</div>
                         <div>Terkumpul: Rp52.500 / Rp60.000 (kurang Rp7.500)</div>
                         <div className="mt-2">[x] Adi - Rp15.000 (Lunas)</div>
-                        <div style={{ color: 'var(--warn)' }}>[~] Bima - Cicil Rp7.500 / Rp15.000 (kurang Rp7.500)</div>
+                        <div style={{ color: 'var(--warn)' }}>
+                          [~] Bima - Cicil Rp7.500 / Rp15.000 (kurang Rp7.500)
+                        </div>
                         <div>[x] Citra - Rp15.000 (Lunas)</div>
                         <div>[x] Dimas - Rp15.000 (Lunas)</div>
                       </div>
@@ -819,10 +1200,10 @@ export function LandingSite({
                     className="mt-6 flex items-center justify-between border-t pt-4 text-[12.5px]"
                     style={{ borderColor: 'var(--rule)', color: 'var(--ink-muted)' }}
                   >
-                    <span>Langsung terhubung dengan penyimpanan lokal browsermu.</span>
+                    <span> Seluruh komponen pilihan tanggal, jam, dan dropdown sudah dikustomisasi penuh.</span>
                     <button
                       type="button"
-                      onClick={onEnterWorkspace}
+                      onClick={() => onEnterWorkspace()}
                       className="font-semibold hover:underline"
                       style={{ color: 'var(--accent-ink)' }}
                     >
@@ -834,7 +1215,93 @@ export function LandingSite({
             </motion.div>
           )}
 
-          {/* ==================== PAGE 3: PANDUAN ==================== */}
+          {/* ==================== PAGE 3: EKOSISTEM & CLOUD ==================== */}
+          {page === 'ekosistem' && (
+            <motion.div
+              key="page-ekosistem"
+              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
+              transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
+              className="space-y-10"
+            >
+              <div className="max-w-[680px]">
+                <span
+                  className="text-[12px] font-semibold tracking-wide uppercase"
+                  style={{ color: 'var(--accent)' }}
+                >
+                  Arsitektur &amp; Keamanan Data
+                </span>
+                <h1 className="font-serif-editorial mt-1 text-[34px] leading-tight sm:text-[44px]">
+                  Cepat di perangkat lokal, siap tersambung ke jaringan Cloudflare.
+                </h1>
+                <p className="mt-2 text-[14.5px] leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+                  Kala dirancang dengan pendekatan <strong>Hybrid Local-First + Cloud Edge</strong>: setiap klik terasa instan 0ms tanpa menunggu jaringan, sekaligus siap disinkronkan ke cloud agar data tugas dan lampiranmu tetap aman meski ganti laptop atau HP.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {[
+                  {
+                    icon: <Cloud className="h-4.5 w-4.5" />,
+                    badge: 'Hosting & Edge',
+                    title: 'Cloudflare Workers & Pages',
+                    desc: 'Tayang langsung dari server edge terdekat (Jakarta & Singapura) dengan SSL otomatis dan bandwidth tak terbatas.'
+                  },
+                  {
+                    icon: <Database className="h-4.5 w-4.5" />,
+                    badge: 'Database Hybrid',
+                    title: 'Cache Lokal + Cloudflare D1',
+                    desc: 'Respons instan di browser dengan sinkronisasi database SQLite serverless D1 (anti auto-pause saat libur semester).'
+                  },
+                  {
+                    icon: <HardDrive className="h-4.5 w-4.5" />,
+                    badge: 'Penyimpanan File',
+                    title: 'Cloudflare R2 Storage',
+                    desc: 'Simpan PDF tugas, slide presentasi, dan gambar catatan hingga 10 GB gratis tanpa biaya bandwidth unduhan.'
+                  },
+                  {
+                    icon: <Lock className="h-4.5 w-4.5" />,
+                    badge: 'Autentikasi Modern',
+                    title: 'Better Auth & SSO Kampus',
+                    desc: 'Mendukung sesi login aman berbasis email kampus, Google OAuth, serta perlindungan anti-bot Cloudflare Turnstile.'
+                  },
+                  {
+                    icon: <Smartphone className="h-4.5 w-4.5" />,
+                    badge: 'Aplikasi Native-Feel',
+                    title: 'Progressive Web App (PWA)',
+                    desc: 'Pasang langsung ke layar utama Android, iOS, Windows, atau macOS dengan dukungan Web Push Notification.'
+                  },
+                  {
+                    icon: <ShieldCheck className="h-4.5 w-4.5" />,
+                    badge: 'Portabilitas Penuh',
+                    title: 'Ekspor JSON & Markdown',
+                    desc: 'Datamu 100% milikmu: unduh cadangan penuh .json kapan saja atau ekspor catatan kuliah menjadi file .md.'
+                  }
+                ].map((card) => (
+                  <div key={card.title} className="t-sheet flex flex-col justify-between p-5">
+                    <div>
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className="inline-flex h-9 w-9 items-center justify-center rounded-xl"
+                          style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent-ink)' }}
+                        >
+                          {card.icon}
+                        </span>
+                        <span className="t-pill t-pill-neutral">{card.badge}</span>
+                      </div>
+                      <h2 className="mt-4 text-[16px] font-semibold">{card.title}</h2>
+                      <p className="mt-1.5 text-[13px] leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+                        {card.desc}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </motion.div>
+          )}
+
+          {/* ==================== PAGE 4: PANDUAN ==================== */}
           {page === 'panduan' && (
             <motion.div
               key="page-panduan"
@@ -842,12 +1309,14 @@ export function LandingSite({
               animate={{ opacity: 1, y: 0 }}
               exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
               transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
-              className="grid grid-cols-1 gap-7 lg:grid-cols-12"
+              className="grid grid-cols-1 gap-8 lg:grid-cols-12"
             >
-              {/* Left 6 Cols: Pintasan & Interaksi Cepat */}
               <div className="space-y-4 lg:col-span-6">
                 <div>
-                  <span className="text-[12px] font-semibold tracking-wide uppercase" style={{ color: 'var(--accent)' }}>
+                  <span
+                    className="text-[12px] font-semibold tracking-wide uppercase"
+                    style={{ color: 'var(--accent)' }}
+                  >
                     Pintasan &amp; Gestur
                   </span>
                   <h1 className="font-serif-editorial mt-1 text-[34px] leading-tight">
@@ -878,7 +1347,7 @@ export function LandingSite({
                     {
                       key: 'Offline',
                       title: 'Tanpa Sinyal Kampus',
-                      desc: 'Tetap jalan 100% meski Wi-Fi gedung kuliah sedang putus.',
+                      desc: 'Tetap jalan mulus meski Wi-Fi gedung kuliah sedang terputus.',
                       icon: <WifiOff className="h-4 w-4" />
                     }
                   ].map((sc) => (
@@ -906,7 +1375,6 @@ export function LandingSite({
                 </div>
               </div>
 
-              {/* Right 6 Cols: Interactive FAQ Accordion */}
               <div className="space-y-3 lg:col-span-6 lg:pt-8">
                 <div className="text-[14px] font-semibold">Pertanyaan yang Sering Ditanyakan</div>
                 <div className="t-sheet divide-y overflow-hidden" style={{ borderColor: 'var(--border)' }}>
@@ -925,7 +1393,7 @@ export function LandingSite({
                     },
                     {
                       q: 'Bagaimana cara memindahkan data dari laptop ke HP?',
-                      a: 'Buka ikon Pengaturan di kanan atas → tab Cadangan Data → klik Unduh (.json), lalu pulihkan file tersebut di browser HP-mu.'
+                      a: 'Buka ikon Pengaturan di kanan atas -> tab Cadangan Data -> klik Unduh (.json), lalu pulihkan file tersebut di browser HP-mu (atau aktifkan sinkronisasi Cloud D1).'
                     }
                   ].map((item, idx) => {
                     const isOpen = openFaq === idx;
@@ -972,7 +1440,7 @@ export function LandingSite({
             </motion.div>
           )}
 
-          {/* ==================== PAGE 4: KONTAK ==================== */}
+          {/* ==================== PAGE 5: KONTAK ==================== */}
           {page === 'kontak' && (
             <motion.div
               key="page-kontak"
@@ -983,7 +1451,10 @@ export function LandingSite({
               className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12"
             >
               <div className="space-y-4 lg:col-span-5">
-                <span className="text-[12px] font-semibold tracking-wide uppercase" style={{ color: 'var(--accent)' }}>
+                <span
+                  className="text-[12px] font-semibold tracking-wide uppercase"
+                  style={{ color: 'var(--accent)' }}
+                >
                   Kontak &amp; Masukan
                 </span>
                 <h1 className="font-serif-editorial text-[34px] leading-tight sm:text-[40px]">
@@ -1020,7 +1491,9 @@ export function LandingSite({
                       <div className="text-[12px]" style={{ color: 'var(--ink-muted)' }}>
                         Komunitas Pengguna Mahasiswa
                       </div>
-                      <div className="text-[13.5px] font-semibold">Diskusi &amp; Request Fitur Semester Baru</div>
+                      <div className="text-[13.5px] font-semibold">
+                        Diskusi &amp; Request Fitur Semester Baru
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -1036,7 +1509,10 @@ export function LandingSite({
                       <Check className="h-6 w-6" />
                     </span>
                     <h2 className="mt-3 text-[18px] font-semibold">Masukanmu sudah kami terima!</h2>
-                    <p className="mx-auto mt-1 max-w-[360px] text-[13.5px]" style={{ color: 'var(--ink-muted)' }}>
+                    <p
+                      className="mx-auto mt-1 max-w-[360px] text-[13.5px]"
+                      style={{ color: 'var(--ink-muted)' }}
+                    >
                       Terima kasih sudah ikut membentuk Kala jadi ruang belajar yang makin nyaman.
                     </p>
                     <div className="mt-5 flex justify-center gap-2">
@@ -1049,10 +1525,10 @@ export function LandingSite({
                       </button>
                       <button
                         type="button"
-                        onClick={onEnterWorkspace}
+                        onClick={() => onEnterWorkspace()}
                         className="t-btn t-btn-primary t-btn-sm"
                       >
-                        Kembali ke Ruang Kerja
+                        Buka Ruang Kerja
                       </button>
                     </div>
                   </div>
@@ -1129,6 +1605,8 @@ export function LandingSite({
                       />
                     </div>
 
+                    <TurnstileSlot theme={resolvedTheme} />
+
                     <div className="flex justify-end">
                       <button type="submit" className="t-btn t-btn-primary">
                         <Send className="h-3.5 w-3.5" />
@@ -1143,25 +1621,120 @@ export function LandingSite({
         </AnimatePresence>
       </main>
 
-      {/* COMPACT FOOTER */}
+      {/* FULL 4-COLUMN EDITORIAL PRODUCT FOOTER */}
       <footer
-        className="border-t py-4 text-[12px]"
-        style={{ borderColor: 'var(--border)', color: 'var(--ink-muted)' }}
+        className="border-t pt-12 pb-8 text-[13px]"
+        style={{
+          borderColor: 'var(--border)',
+          backgroundColor: 'var(--bg-sidebar)',
+          color: 'var(--ink-muted)'
+        }}
       >
-        <div className="mx-auto flex w-full max-w-[1140px] flex-wrap items-center justify-between gap-2 px-4 sm:px-7">
-          <span>Kala - Ruang Kerja Mahasiswa</span>
-          <div className="flex items-center gap-4">
-            {NAV_PAGES.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => onNavigatePage(p.id)}
-                className="hover:underline"
-                style={{ color: page === p.id ? 'var(--ink)' : 'var(--ink-muted)' }}
+        <div className="mx-auto w-full max-w-[1160px] px-4 sm:px-7">
+          <div className="grid grid-cols-2 gap-8 pb-10 md:grid-cols-12">
+            {/* Col 1: Brand & Status */}
+            <div className="col-span-2 space-y-3 md:col-span-4">
+              <KalaLogo variant="static" theme={resolvedTheme} height={26} />
+              <p className="max-w-[290px] text-[12.5px] leading-relaxed">
+                Ruang kerja mahasiswa untuk mengelola tenggat tugas, catatan kuliah berbasis blok, jadwal KRS, dan cicilan patungan kelompok.
+              </p>
+              <div className="inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-[11.5px]"
+                style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border)' }}
               >
-                {p.label}
-              </button>
-            ))}
+                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: 'var(--ok)' }} />
+                <span style={{ color: 'var(--ink)' }}>PWA Aktif · Siap Cloudflare Edge</span>
+              </div>
+            </div>
+
+            {/* Col 2: Navigasi Halaman */}
+            <div className="space-y-2.5 md:col-span-2 md:col-start-6">
+              <div className="text-[12px] font-semibold" style={{ color: 'var(--ink)' }}>
+                Halaman
+              </div>
+              <ul className="space-y-2 text-[12.5px]">
+                {NAV_PAGES.map((p) => (
+                  <li key={p.id}>
+                    <button
+                      type="button"
+                      onClick={() => onNavigatePage(p.id)}
+                      className="hover:underline"
+                      style={{ color: page === p.id ? 'var(--ink)' : 'var(--ink-muted)' }}
+                    >
+                      {p.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Col 3: Lompat Langsung ke Modul Ruang Kerja */}
+            <div className="space-y-2.5 md:col-span-3">
+              <div className="text-[12px] font-semibold" style={{ color: 'var(--ink)' }}>
+                Modul Ruang Kerja
+              </div>
+              <ul className="space-y-2 text-[12.5px]">
+                {[
+                  { label: 'Ringkasan Beranda', view: 'home' as ViewId },
+                  { label: 'Tugas & Papan Kanban', view: 'tasks' as ViewId },
+                  { label: 'Catatan Kuliah Blok', view: 'notes' as ViewId },
+                  { label: 'Kalender & Jadwal KRS', view: 'calendar' as ViewId },
+                  { label: 'Patungan & Cicilan WA', view: 'patungan' as ViewId }
+                ].map((m) => (
+                  <li key={m.view}>
+                    <button
+                      type="button"
+                      onClick={() => onEnterWorkspace(m.view)}
+                      className="hover:underline"
+                    >
+                      {m.label}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Col 4: Akun & Ekosistem */}
+            <div className="col-span-2 space-y-2.5 sm:col-span-1 md:col-span-2">
+              <div className="text-[12px] font-semibold" style={{ color: 'var(--ink)' }}>
+                Akses Cepat
+              </div>
+              <ul className="space-y-2 text-[12.5px]">
+                <li>
+                  <button type="button" onClick={onOpenAuth} className="hover:underline">
+                    {profile.isLoggedIn ? 'Profil Akun' : 'Masuk / Daftar'}
+                  </button>
+                </li>
+                <li>
+                  <button type="button" onClick={onOpenAvatarStudio} className="hover:underline">
+                    Studio Karakter
+                  </button>
+                </li>
+                <li>
+                  <a
+                    href="https://github.com/agengdemasetiady/kala"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 hover:underline"
+                  >
+                    <span>GitHub Repo</span>
+                    <ArrowUpRight className="h-3 w-3" />
+                  </a>
+                </li>
+                <li>
+                  <a href="/sitemap.xml" target="_blank" rel="noopener noreferrer" className="hover:underline">
+                    Sitemap SEO
+                  </a>
+                </li>
+              </ul>
+            </div>
+          </div>
+
+          <div
+            className="flex flex-wrap items-center justify-between gap-2 border-t pt-5 text-[12px]"
+            style={{ borderColor: 'var(--rule)' }}
+          >
+            <span>© {new Date().getFullYear()} Kala - Ruang Kerja Mahasiswa.</span>
+            <span>Dibangun cepat dengan React, TypeScript, Tailwind CSS &amp; DiceBear.</span>
           </div>
         </div>
       </footer>

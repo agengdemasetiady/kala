@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import type { ThemeMode } from '../types';
 
-const THEME_KEY = 'tuntas_theme_v3';
+const THEME_KEY = 'kala_theme_v4';
 
 export type LightPresetId = 'daylight' | 'warm-paper' | 'sage' | 'sky' | 'peach' | 'lavender';
-export type DarkPresetId = 'kala-midnight' | 'obsidian' | 'warm-carbon' | 'nordic-slate';
+export type DarkPresetId = 'obsidian' | 'kala-midnight' | 'warm-carbon' | 'nordic-slate';
 export type AccentPresetId = 'indigo' | 'emerald' | 'blue' | 'terracotta' | 'rose' | 'obsidian';
 
 export interface LightSurfacePreset {
@@ -133,9 +133,25 @@ export const LIGHT_SURFACE_PRESETS: LightSurfacePreset[] = [
 
 export const DARK_SURFACE_PRESETS: DarkSurfacePreset[] = [
   {
+    id: 'obsidian',
+    label: 'Hitam Pekat',
+    desc: 'Hitam murni tanpa biru',
+    canvas: '#070708',
+    sidebar: '#0C0C0E',
+    surface: '#111114',
+    subtle: '#19191D',
+    elevated: '#151519',
+    border: '#232329',
+    rule: '#1A1A1F',
+    control: '#34343D',
+    ink: '#F4F4F5',
+    inkMuted: '#A1A1AA',
+    inkFaint: '#71717A'
+  },
+  {
     id: 'kala-midnight',
     label: 'Midnight',
-    desc: 'Safir gelap khas Kala',
+    desc: 'Safir gelap lembut',
     canvas: '#0C0F17',
     sidebar: '#10141F',
     surface: '#151A28',
@@ -147,22 +163,6 @@ export const DARK_SURFACE_PRESETS: DarkSurfacePreset[] = [
     ink: '#F1F5F9',
     inkMuted: '#94A3B8',
     inkFaint: '#64748B'
-  },
-  {
-    id: 'obsidian',
-    label: 'Obsidian',
-    desc: 'Gelap netral modern',
-    canvas: '#0E0F12',
-    sidebar: '#131519',
-    surface: '#181A20',
-    subtle: '#22252D',
-    elevated: '#1D2027',
-    border: '#292D36',
-    rule: '#21242C',
-    control: '#3B404C',
-    ink: '#F4F4F5',
-    inkMuted: '#A1A1AA',
-    inkFaint: '#71717A'
   },
   {
     id: 'warm-carbon',
@@ -288,13 +288,13 @@ function loadThemePrefs(): StoredThemePrefs {
         mode:
           parsed.mode === 'light' || parsed.mode === 'dark' || parsed.mode === 'system'
             ? parsed.mode
-            : 'light',
+            : 'dark',
         lightPreset: LIGHT_SURFACE_PRESETS.some((p) => p.id === parsed.lightPreset)
           ? (parsed.lightPreset as LightPresetId)
           : 'daylight',
         darkPreset: DARK_SURFACE_PRESETS.some((p) => p.id === parsed.darkPreset)
           ? (parsed.darkPreset as DarkPresetId)
-          : 'kala-midnight',
+          : 'obsidian',
         accentPreset: ACCENT_COLOR_PRESETS.some((a) => a.id === parsed.accentPreset)
           ? (parsed.accentPreset as AccentPresetId)
           : 'indigo'
@@ -304,9 +304,9 @@ function loadThemePrefs(): StoredThemePrefs {
     // fallback
   }
   return {
-    mode: 'light',
+    mode: 'dark',
     lightPreset: 'daylight',
-    darkPreset: 'kala-midnight',
+    darkPreset: 'obsidian',
     accentPreset: 'indigo'
   };
 }

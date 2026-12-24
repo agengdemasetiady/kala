@@ -30,7 +30,15 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
-const PUBLIC_PAGES: PublicPageId[] = ['beranda', 'fitur', 'panduan', 'kontak'];
+const PUBLIC_PAGES: PublicPageId[] = ['beranda', 'fitur', 'ekosistem', 'panduan', 'kontak'];
+
+const PAGE_SEO_TITLES: Record<PublicPageId, string> = {
+  beranda: 'Kala - Ruang Kerja Mahasiswa',
+  fitur: 'Fitur Tugas, Catatan & Patungan - Kala',
+  ekosistem: 'Ekosistem Cloud & Keamanan - Kala',
+  panduan: 'Panduan & Pintasan Cepat - Kala',
+  kontak: 'Kontak & Masukan Mahasiswa - Kala'
+};
 
 function parseRouteFromHash(): { mode: 'landing' | 'workspace'; page: PublicPageId } {
   if (typeof window === 'undefined') return { mode: 'landing', page: 'beranda' };
@@ -102,11 +110,23 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
-  const enterWorkspace = useCallback(() => {
+  const enterWorkspace = useCallback((targetView?: ViewId) => {
+    if (targetView) {
+      setActiveView(targetView);
+    }
     setSurfaceMode('workspace');
     window.history.pushState(null, '', '#ruang-kerja');
     window.scrollTo({ top: 0 });
   }, []);
+
+  // Keep document.title dynamically synced per page for SEO & clear browser tab titles
+  useEffect(() => {
+    if (surfaceMode === 'landing') {
+      document.title = PAGE_SEO_TITLES[publicPage] || 'Kala - Ruang Kerja Mahasiswa';
+    } else {
+      document.title = 'Kala - Ruang Kerja Mahasiswa';
+    }
+  }, [surfaceMode, publicPage]);
 
   // PWA Install Prompt
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -234,6 +254,7 @@ export function App() {
           onNavigatePage={navigatePublicPage}
           onEnterWorkspace={enterWorkspace}
           onOpenAuth={() => setAuthOpen(true)}
+          onOpenAvatarStudio={() => setAvatarStudioOpen(true)}
           profile={store.state.profile}
           themeMode={themeMode}
           resolvedTheme={resolvedTheme}

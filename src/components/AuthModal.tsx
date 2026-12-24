@@ -13,6 +13,7 @@ import {
 import { toast } from 'sonner';
 import { KalaLogo } from './kala/KalaLogo';
 import { ResponsiveSheet } from './ResponsiveSheet';
+import { TurnstileSlot } from './TurnstileSlot';
 import { DiceBearAvatar } from './UserProfileCard';
 import { DEFAULT_DICEBEAR_CONFIG } from '../lib/dicebear';
 import type { UserProfile } from '../types';
@@ -406,6 +407,8 @@ export function AuthModal({
                   />
                 </div>
               </div>
+
+              <TurnstileSlot theme={resolvedTheme} />
 
               <div className="flex items-center justify-between gap-2 pt-1">
                 <button

@@ -1,16 +1,49 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" class="dark">
   <head>
     <meta charset="UTF-8" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
     />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FAF9F6" id="meta-theme-light" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111210" id="meta-theme-dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F8FAFC" id="meta-theme-light" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#070708" id="meta-theme-dark" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-    <meta name="description" content="Kala - Ruang kerja mahasiswa untuk tenggat tugas, catatan kuliah berbasis blok, jadwal kelas, dan patungan kelompok." />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+
+    <!-- Primary SEO Meta Tags -->
+    <title>Kala - Ruang Kerja Mahasiswa</title>
+    <meta
+      name="description"
+      content="Kala adalah aplikasi ruang kerja mahasiswa untuk mengelola tenggat tugas kuliah, catatan berbasis blok ala Notion, jadwal KRS, dan cicilan patungan kelompok."
+    />
+    <meta
+      name="keywords"
+      content="Kala, aplikasi tugas mahasiswa, pengingat deadline kuliah, catatan kuliah notion, jadwal KRS, patungan kelompok mahasiswa, aplikasi produktivitas kampus"
+    />
+    <meta name="author" content="Kala" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+
+    <!-- Open Graph / Social Preview -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="id_ID" />
+    <meta property="og:site_name" content="Kala" />
+    <meta property="og:title" content="Kala - Ruang Kerja Mahasiswa" />
+    <meta
+      property="og:description"
+      content="Kelola tenggat tugas, tautan pengumpulan, catatan blok kuliah, jadwal KRS, dan cicilan patungan kelompok dalam satu meja kerja cepat."
+    />
+    <meta property="og:image" content="/pwa-512.svg" />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Kala - Ruang Kerja Mahasiswa" />
+    <meta
+      name="twitter:description"
+      content="Aplikasi pengingat tugas kuliah, catatan blok, kalender KRS, dan patungan kelompok mahasiswa."
+    />
+    <meta name="twitter:image" content="/pwa-512.svg" />
+
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/pwa-192.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -19,12 +52,38 @@
       href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&display=swap"
       rel="stylesheet"
     />
-    <title>Kala - Ruang Kerja Mahasiswa</title>
+
+    <!-- Google Rich Results JSON-LD Structured Data -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebApplication",
+        "name": "Kala - Ruang Kerja Mahasiswa",
+        "applicationCategory": "EducationalApplication",
+        "operatingSystem": "Web, Android, iOS, Windows, macOS",
+        "inLanguage": "id-ID",
+        "description": "Aplikasi ruang kerja mahasiswa untuk mengelola tenggat tugas kuliah, catatan berbasis blok, jadwal KRS, dan patungan kelompok.",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "IDR"
+        }
+      }
+    </script>
+
     <script>
       try {
-        var t = JSON.parse(localStorage.getItem('tuntas_theme_v3') || '{}');
-        var isDark = t.mode === 'dark' || (t.mode === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
-        if (isDark) document.documentElement.classList.add('dark');
+        var raw = localStorage.getItem('kala_theme_v4');
+        if (raw) {
+          var t = JSON.parse(raw);
+          var isLight =
+            t.mode === 'light' ||
+            (t.mode === 'system' && !window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (isLight) document.documentElement.classList.remove('dark');
+          else document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.add('dark');
+        }
       } catch (e) {}
     </script>
   </head>

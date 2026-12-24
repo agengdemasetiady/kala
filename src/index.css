@@ -47,19 +47,19 @@
 
 .dark {
   color-scheme: dark;
-  --bg-canvas: #0C0F17;
-  --bg-sidebar: #10141F;
-  --bg-surface: #151A28;
-  --bg-subtle: #1D2436;
-  --bg-elevated: #192032;
-  --border: #252E45;
-  --rule: #1E263A;
-  --control: #36425E;
-  --ink: #F1F5F9;
-  --ink-muted: #94A3B8;
-  --ink-faint: #64748B;
-  --primary: #F1F5F9;
-  --primary-ink: #0C0F17;
+  --bg-canvas: #070708;
+  --bg-sidebar: #0C0C0E;
+  --bg-surface: #111114;
+  --bg-subtle: #19191D;
+  --bg-elevated: #151519;
+  --border: #232329;
+  --rule: #1A1A1F;
+  --control: #34343D;
+  --ink: #F4F4F5;
+  --ink-muted: #A1A1AA;
+  --ink-faint: #71717A;
+  --primary: #F4F4F5;
+  --primary-ink: #070708;
 
   --accent: #818CF8;
   --accent-hover: #A5B4FC;
