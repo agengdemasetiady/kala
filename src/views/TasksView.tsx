@@ -134,6 +134,87 @@ export function TasksView({
         onOpenCourseManager={onOpenCourseManager}
       />
 
+      {/* Dedicated Prominent Mata Kuliah Bar (Clearly Highlighted, Never Hidden Between Filters!) */}
+      <section
+        aria-label="Folder mata kuliah"
+        className="t-sheet space-y-2.5 p-3 sm:p-3.5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="text-[12.5px] font-semibold">Folder Mata Kuliah</span>
+            <span
+              className="num rounded-full border px-2 py-0.2 text-[11px] font-medium"
+              style={{
+                backgroundColor: 'var(--bg-canvas)',
+                borderColor: 'var(--border)',
+                color: 'var(--ink-muted)'
+              }}
+            >
+              {courses.length} matkul
+            </span>
+          </div>
+
+          {onOpenCourseManager && (
+            <button
+              type="button"
+              onClick={onOpenCourseManager}
+              className="t-btn t-btn-accent t-btn-sm !h-7.5 !px-3 !text-[12px]"
+            >
+              <FolderPlus className="h-3.5 w-3.5" />
+              <span>Tambah Mata Kuliah</span>
+            </button>
+          )}
+        </div>
+
+        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <button
+            type="button"
+            onClick={() => onChangeCourseFilter('all')}
+            className="inline-flex h-7.5 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition-all active:scale-95"
+            style={{
+              backgroundColor: courseFilter === 'all' ? 'var(--primary)' : 'var(--bg-canvas)',
+              borderColor: courseFilter === 'all' ? 'var(--primary)' : 'var(--border)',
+              color: courseFilter === 'all' ? 'var(--primary-ink)' : 'var(--ink-muted)'
+            }}
+          >
+            <span>Semua</span>
+            <span className="num text-[10.5px] opacity-80">{tasks.length}</span>
+          </button>
+
+          {courses.map((c) => {
+            const selected = courseFilter === c.id;
+            const cnt = tasks.filter((t) => t.courseId === c.id && t.status !== 'done').length;
+            return (
+              <button
+                key={c.id}
+                type="button"
+                onClick={() => onChangeCourseFilter(selected ? 'all' : c.id)}
+                className="inline-flex h-7.5 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12px] font-medium transition-all active:scale-95"
+                style={{
+                  backgroundColor: selected ? 'var(--accent-soft)' : 'var(--bg-canvas)',
+                  borderColor: selected ? 'var(--accent)' : 'var(--border)',
+                  color: selected ? 'var(--accent-ink)' : 'var(--ink)'
+                }}
+              >
+                <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: c.color }} />
+                <span>{c.short}</span>
+                {cnt > 0 && (
+                  <span
+                    className="num rounded-full px-1.5 text-[10.5px] font-semibold"
+                    style={{
+                      backgroundColor: selected ? 'var(--bg-surface)' : 'var(--bg-subtle)',
+                      color: selected ? 'var(--accent-ink)' : 'var(--ink-muted)'
+                    }}
+                  >
+                    {cnt}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
       {/* Filter Toolbar - Zero horizontal page overflow on 360px phones */}
       <div className="space-y-2.5">
         <div className="no-scrollbar -mx-4 flex items-center overflow-x-auto px-4 sm:mx-0 sm:px-0">
@@ -177,18 +258,6 @@ export function TasksView({
                   : undefined
               }
             />
-
-            {onOpenCourseManager && (
-              <button
-                type="button"
-                onClick={onOpenCourseManager}
-                title="Tambah atau kelola mata kuliah"
-                className="t-pill t-pill-accent cursor-pointer transition-transform active:scale-95"
-              >
-                <FolderPlus className="h-3 w-3" />
-                <span>Matkul</span>
-              </button>
-            )}
 
             <CustomSelect
               ariaLabel="Filter prioritas"

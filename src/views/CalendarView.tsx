@@ -27,6 +27,32 @@ import {
 import type { ClassSession, Course, TaskItem } from '../types';
 
 type CalendarMode = 'day' | 'month' | 'year' | 'timetable';
+const CAL_MODE_ORDER: CalendarMode[] = ['day', 'month', 'year', 'timetable'];
+
+const CAL_MODE_VARIANTS = {
+  enter: (dir: number) => ({
+    opacity: 0,
+    x: dir * 18,
+    y: 6,
+    scale: 0.99,
+    filter: 'blur(3px)'
+  }),
+  center: {
+    opacity: 1,
+    x: 0,
+    y: 0,
+    scale: 1,
+    filter: 'blur(0px)',
+    transition: { duration: 0.35, ease: [0.22, 1, 0.36, 1] as const }
+  },
+  exit: (dir: number) => ({
+    opacity: 0,
+    x: dir * -16,
+    scale: 0.99,
+    filter: 'blur(2px)',
+    transition: { duration: 0.22, ease: [0.32, 0, 0.67, 0] as const }
+  })
+};
 
 const SHORT_MONTH_NAMES = [
   'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
@@ -99,6 +125,13 @@ export function CalendarView({
   const reduceMotion = useReducedMotion();
   const initDate = new Date(`${todayIso}T00:00:00`);
   const [calMode, setCalMode] = useState<CalendarMode>('month');
+  const [calDir, setCalDir] = useState<1 | -1>(1);
+
+  const switchCalMode = (next: CalendarMode) => {
+    if (next === calMode) return;
+    setCalDir(CAL_MODE_ORDER.indexOf(next) >= CAL_MODE_ORDER.indexOf(calMode) ? 1 : -1);
+    setCalMode(next);
+  };
   const [year, setYear] = useState(initDate.getFullYear());
   const [month0, setMonth0] = useState(initDate.getMonth());
   const [selectedIso, setSelectedIso] = useState(todayIso);
@@ -224,7 +257,7 @@ export function CalendarView({
               ariaLabel="Mode tampilan kalender"
               fullWidth
               value={calMode}
-              onChange={setCalMode}
+              onChange={switchCalMode}
               options={[
                 { value: 'day', label: 'Hari' },
                 { value: 'month', label: 'Bulan' },
@@ -256,13 +289,16 @@ export function CalendarView({
         </div>
       </header>
 
-      <AnimatePresence mode="wait" initial={false}>
+      <div className="relative">
+      <AnimatePresence mode="popLayout" initial={false} custom={calDir}>
         <motion.div
           key={calMode}
-          initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
-          transition={{ duration: 0.15, ease: [0.23, 1, 0.32, 1] }}
+          custom={calDir}
+          variants={reduceMotion ? undefined : CAL_MODE_VARIANTS}
+          initial={reduceMotion ? { opacity: 0 } : 'enter'}
+          animate={reduceMotion ? { opacity: 1 } : 'center'}
+          exit={reduceMotion ? { opacity: 0 } : 'exit'}
+          className="w-full"
         >
       {/* ==================== MODE 1: HARI (DAY & TOMORROW TIMELINE) ==================== */}
       {calMode === 'day' && (
@@ -708,7 +744,7 @@ export function CalendarView({
                   </h2>
                   <button
                     type="button"
-                    onClick={() => setCalMode('day')}
+                    onClick={() => switchCalMode('day')}
                     className="text-[11.5px] font-medium hover:underline"
                     style={{ color: 'var(--accent-ink)' }}
                   >
@@ -941,7 +977,7 @@ export function CalendarView({
                         type="button"
                         onClick={() => {
                           setMonth0(mIdx);
-                          setCalMode('month');
+                          switchCalMode('month');
                         }}
                         className="text-[14px] font-semibold hover:underline"
                         style={{ color: isCurrentMonth ? 'var(--accent-ink)' : 'var(--ink)' }}
@@ -953,7 +989,7 @@ export function CalendarView({
                           type="button"
                           onClick={() => {
                             setMonth0(mIdx);
-                            setCalMode('month');
+                            switchCalMode('month');
                           }}
                           className="t-pill t-pill-accent num !h-5 !px-1.5 !text-[10.5px]"
                         >
@@ -980,7 +1016,7 @@ export function CalendarView({
                             disabled={c.isOther}
                             onClick={() => {
                               selectDateAndSyncMonth(c.iso);
-                              setCalMode('day');
+                              switchCalMode('day');
                             }}
                             className="num mx-auto inline-flex h-6 w-6 items-center justify-center rounded-full text-[11px] transition-transform active:scale-90 disabled:pointer-events-none disabled:opacity-25"
                             style={{
@@ -1100,6 +1136,7 @@ export function CalendarView({
       )}
         </motion.div>
       </AnimatePresence>
+      </div>
 
       {/* Add Class Session Sheet */}
       <ResponsiveSheet

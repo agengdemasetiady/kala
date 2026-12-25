@@ -735,10 +735,10 @@ export function HomeView({
           <button
             type="button"
             onClick={onOpenCourseManager}
-            className="t-pill t-pill-accent cursor-pointer transition-transform active:scale-95"
+            className="t-btn t-btn-accent t-btn-sm !h-7.5 !px-3 !text-[12px]"
           >
-            <Plus className="h-3 w-3" />
-            <span>Tambah / Kelola</span>
+            <Plus className="h-3.5 w-3.5" />
+            <span>Tambah Mata Kuliah</span>
           </button>
         </div>
 

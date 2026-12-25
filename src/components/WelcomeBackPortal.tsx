@@ -173,14 +173,14 @@ export function WelcomeBackPortal({
             <ArrowRight className="h-4 w-4" />
           </button>
 
-          {/* Quick Jump Grid */}
+          {/* Quick Jump Grid - Strictly Left-Aligned Titles & Subtitles */}
           <div className="mt-4 grid w-full grid-cols-2 gap-2 text-left">
             {quickModules.map((m) => (
               <button
                 key={m.view}
                 type="button"
                 onClick={() => onEnterWorkspace(m.view)}
-                className="hover-border flex items-center gap-2.5 rounded-xl border px-3 py-2.5 transition-all active:scale-[0.98]"
+                className="hover-border flex w-full items-center justify-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all active:scale-[0.98]"
                 style={{
                   backgroundColor: 'var(--bg-canvas)',
                   borderColor: 'var(--border)'
@@ -192,9 +192,9 @@ export function WelcomeBackPortal({
                 >
                   {m.icon}
                 </span>
-                <div className="min-w-0">
-                  <div className="truncate text-[13px] font-semibold">{m.label}</div>
-                  <div className="truncate text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                <div className="min-w-0 flex-1 text-left">
+                  <div className="truncate text-left text-[13px] font-semibold">{m.label}</div>
+                  <div className="truncate text-left text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                     {m.meta}
                   </div>
                 </div>

@@ -443,17 +443,25 @@ export function NotesView({
           </div>
         </aside>
 
-        {/* Right Notion Document Sheet with Smooth Page-Switch Animation */}
+        {/* Right Notion Document Sheet with Silky Page-Switch Choreography */}
         {activeNote ? (
-          <div className="lg:col-span-8">
-            <AnimatePresence mode="wait" initial={false}>
+          <div className="relative lg:col-span-8">
+            <AnimatePresence mode="popLayout" initial={false}>
               <motion.section
                 key={activeNote.id}
-                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 7 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -5 }}
-                transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
-                className="t-sheet p-4 sm:p-7"
+                initial={
+                  reduceMotion
+                    ? { opacity: 0 }
+                    : { opacity: 0, y: 12, scale: 0.99, filter: 'blur(3px)' }
+                }
+                animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
+                exit={
+                  reduceMotion
+                    ? { opacity: 0 }
+                    : { opacity: 0, y: -8, scale: 0.99, filter: 'blur(2px)' }
+                }
+                transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+                className="t-sheet w-full p-4 sm:p-7"
               >
                 {/* Document Top Meta Bar */}
                 <div

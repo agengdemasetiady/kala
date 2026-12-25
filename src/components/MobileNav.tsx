@@ -81,15 +81,15 @@ export function MobileTopBar({
             <KalaLogo variant="navbar" theme={resolvedTheme} height={19} />
           </button>
 
-          <AnimatePresence mode="wait" initial={false}>
+          <AnimatePresence mode="popLayout" initial={false}>
             {activeView !== 'home' && (
               <motion.div
                 key={activeView}
-                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, x: -4 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: 3 }}
-                transition={{ duration: 0.14, ease: [0.23, 1, 0.32, 1] }}
-                className="flex shrink-0 items-center gap-1.5"
+                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6, filter: 'blur(2px)' }}
+                animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
+                exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -5, filter: 'blur(2px)' }}
+                transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                className="flex shrink-0 translate-y-[2.5px] items-center gap-1.5"
               >
                 <span
                   aria-hidden="true"
@@ -99,7 +99,7 @@ export function MobileTopBar({
                   /
                 </span>
                 <span
-                  className="translate-y-[0.5px] text-[13.5px] leading-none font-semibold tracking-[-0.015em] whitespace-nowrap"
+                  className="text-[13.5px] leading-none font-semibold tracking-[-0.015em] whitespace-nowrap"
                   style={{ color: 'var(--ink)' }}
                 >
                   {VIEW_TITLES[activeView]}
@@ -251,7 +251,7 @@ export function MobileBottomNav({
                     transition={
                       reduceMotion
                         ? { duration: 0 }
-                        : { type: 'spring', duration: 0.32, bounce: 0.12 }
+                        : { type: 'spring', duration: 0.42, bounce: 0.15 }
                     }
                     className="absolute inset-0 -z-10 rounded-[19px] border"
                     style={{
