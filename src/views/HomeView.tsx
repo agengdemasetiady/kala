@@ -51,6 +51,7 @@ import type {
 interface HomeViewProps {
   todayIso: string;
   profile: UserProfile;
+  isDemoMode?: boolean;
   courses: Course[];
   schedule: ClassSession[];
   tasks: TaskItem[];
@@ -80,6 +81,7 @@ interface HomeViewProps {
   onTestPush: () => void;
   onOpenSettings: () => void;
   onOpenAvatarStudio: () => void;
+  onOpenAuth?: () => void;
 }
 
 function getCourseIcon(courseId: string) {
@@ -126,6 +128,7 @@ const MOOD_CHIPS: Array<{
 export function HomeView({
   todayIso,
   profile,
+  isDemoMode = false,
   courses,
   schedule,
   tasks,
@@ -144,12 +147,11 @@ export function HomeView({
   onToggleNotePin,
   onToggleMemberPaid,
   onUpdateProfile,
-  onTestPush,
-  onOpenAvatarStudio
+  onOpenAvatarStudio,
+  onOpenAuth
 }: HomeViewProps) {
   const reduceMotion = useReducedMotion();
   const [selectedDayIdx, setSelectedDayIdx] = useState<number>(() => getDayIndexMon0(todayIso));
-  const [bellHovered, setBellHovered] = useState(false);
   const [greetingIdx, setGreetingIdx] = useState(1); // Start with warm conversational "Apa kabar hari ini, ..."
   const [ctxMenu, setCtxMenu] = useState<ContextMenuState | null>(null);
 
@@ -191,106 +193,78 @@ export function HomeView({
   const strokeDashoffset = circumference - (donePct / 100) * circumference;
 
   return (
-    <div className="space-y-5">
-      {/* Interactive Hero Header — Avatar + Multi-Phrase Conversational Greeting + Mood Check-In */}
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3.5">
+    <div className="space-y-4 sm:space-y-5">
+      {isDemoMode && !profile.isLoggedIn && (
+        <div
+          className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3.5 py-2 text-[12.5px]"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            borderColor: 'var(--border)',
+            color: 'var(--ink-muted)'
+          }}
+        >
+          <span>
+            <strong className="font-semibold" style={{ color: 'var(--ink)' }}>
+              Mode Demo
+            </strong>{' '}
+            - perubahan hanya sementara dan tidak disimpan saat halaman dimuat ulang.
+          </span>
+          {onOpenAuth && (
+            <button
+              type="button"
+              onClick={onOpenAuth}
+              className="font-semibold hover:underline"
+              style={{ color: 'var(--accent-ink)' }}
+            >
+              Masuk untuk menyimpan →
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Interactive Hero Header - Stable top-aligned layout so avatar never jumps on multi-line greetings */}
+      <header className="space-y-2.5">
+        <div className="flex min-w-0 items-start gap-3">
           <button
             type="button"
             onClick={onOpenAvatarStudio}
             title="Klik untuk kustomisasi karakter avatar"
-            className="inline-flex h-[54px] w-[54px] shrink-0 items-center justify-center rounded-full transition-transform duration-150 hover:scale-105 active:scale-95"
+            className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-transform duration-150 hover:scale-105 active:scale-95 sm:h-[52px] sm:w-[52px]"
           >
             <CharacterAvatar
               dicebear={profile.dicebear}
               name={profile.name}
-              size={54}
-              className="ring-2 ring-[var(--border)]"
+              size={52}
+              className="h-full w-full ring-2 ring-[var(--border)]"
             />
           </button>
 
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={() => setGreetingIdx((i) => (i + 1) % greetings.length)}
-                title="Klik untuk ganti sapaan"
-                className="group inline-flex max-w-full items-center gap-2 text-left"
+          <div className="min-w-0 flex-1">
+            <button
+              type="button"
+              onClick={() => setGreetingIdx((i) => (i + 1) % greetings.length)}
+              title="Klik untuk ganti sapaan"
+              className="group inline-flex max-w-full items-center gap-2 text-left"
+            >
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.h1
+                  key={currentGreeting}
+                  initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 5 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -5 }}
+                  transition={{ duration: 0.16, ease: [0.2, 0, 0, 1] }}
+                  className="font-serif-editorial text-[23px] leading-[1.14] tracking-[-0.015em] sm:text-[33px]"
+                >
+                  {currentGreeting}
+                </motion.h1>
+              </AnimatePresence>
+              <span
+                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full opacity-60 transition-all group-hover:rotate-90 group-hover:opacity-100 active:rotate-180"
+                style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--ink-muted)' }}
               >
-                <AnimatePresence mode="wait" initial={false}>
-                  <motion.h1
-                    key={currentGreeting}
-                    initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
-                    transition={{ duration: 0.18, ease: [0.2, 0, 0, 1] }}
-                    className="font-serif-editorial text-[27px] leading-[1.12] tracking-[-0.015em] sm:text-[34px]"
-                  >
-                    {currentGreeting}
-                  </motion.h1>
-                </AnimatePresence>
-                <span
-                  className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full opacity-55 transition-all group-hover:rotate-90 group-hover:opacity-100"
-                  style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--ink-muted)' }}
-                >
-                  <RefreshCw className="h-3 w-3" />
-                </span>
-              </button>
-            </div>
-
-            {/* Compact Status Chips + Interactive Mood Check-In */}
-            <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-              <span className="t-pill t-pill-neutral">
-                {todayDayName}, {formatShortDateId(todayIso)}
+                <RefreshCw className="h-3 w-3" />
               </span>
-
-              {metrics.urgentSoon.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => onNavigate('tasks')}
-                  className="t-pill t-pill-urgent transition-transform active:scale-95"
-                >
-                  <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                  <span className="num">{metrics.urgentSoon.length} tenggat dekat</span>
-                </button>
-              ) : (
-                <span className="t-pill t-pill-accent">
-                  <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                  <span>Jadwal aman</span>
-                </span>
-              )}
-
-              {metrics.unpaidTotal > 0 && (
-                <button
-                  type="button"
-                  onClick={() => onNavigate('patungan')}
-                  className="t-pill t-pill-warn num transition-transform active:scale-95"
-                >
-                  <span>Patungan {formatRp(metrics.unpaidTotal)}</span>
-                </button>
-              )}
-
-              <span className="mx-0.5 hidden h-3.5 w-px sm:inline-block" style={{ backgroundColor: 'var(--border)' }} />
-
-              {MOOD_CHIPS.map((m) => {
-                const selected = profile.mood === m.id;
-                return (
-                  <button
-                    key={m.id}
-                    type="button"
-                    onClick={() =>
-                      onUpdateProfile({ mood: selected ? undefined : m.id })
-                    }
-                    className={`t-pill cursor-pointer transition-transform active:scale-95 ${
-                      selected ? 't-pill-accent' : 't-pill-neutral'
-                    }`}
-                  >
-                    {m.icon}
-                    <span>{m.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+            </button>
 
             <AnimatePresence initial={false}>
               {activeMood && (
@@ -299,8 +273,8 @@ export function HomeView({
                   initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -3 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0 }}
-                  transition={{ duration: 0.16 }}
-                  className="mt-1.5 text-[12.5px] font-medium"
+                  transition={{ duration: 0.15 }}
+                  className="mt-1 text-[12px] font-medium sm:text-[12.5px]"
                   style={{ color: 'var(--accent-ink)' }}
                 >
                   {activeMood.reply}
@@ -310,19 +284,57 @@ export function HomeView({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={onTestPush}
-          onMouseEnter={() => setBellHovered(true)}
-          onMouseLeave={() => setBellHovered(false)}
-          className="t-btn t-btn-secondary t-btn-sm lg:hidden"
-          title="Uji notifikasi pengingat tenggat"
-        >
-          <span style={{ color: 'var(--accent)' }}>
-            <AnimatedNavIcon kind="bell" hovered={bellHovered} className="h-3.5 w-3.5" />
+        {/* Single-row horizontal pill rail on mobile (zero vertical push!), wraps cleanly on desktop */}
+        <div className="no-scrollbar -mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-0.5 sm:mx-0 sm:flex-wrap sm:px-0">
+          <span className="t-pill t-pill-neutral">
+            {todayDayName}, {formatShortDateId(todayIso)}
           </span>
-          <span>Uji pengingat</span>
-        </button>
+
+          {metrics.urgentSoon.length > 0 ? (
+            <button
+              type="button"
+              onClick={() => onNavigate('tasks')}
+              className="t-pill t-pill-urgent transition-transform active:scale-95"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-current" />
+              <span className="num">{metrics.urgentSoon.length} tenggat dekat</span>
+            </button>
+          ) : (
+            <span className="t-pill t-pill-accent">
+              <span className="h-1.5 w-1.5 rounded-full bg-current" />
+              <span>Jadwal aman</span>
+            </span>
+          )}
+
+          {metrics.unpaidTotal > 0 && (
+            <button
+              type="button"
+              onClick={() => onNavigate('patungan')}
+              className="t-pill t-pill-warn num transition-transform active:scale-95"
+            >
+              <span>Patungan {formatRp(metrics.unpaidTotal)}</span>
+            </button>
+          )}
+
+          <span className="mx-0.5 h-3.5 w-px shrink-0" style={{ backgroundColor: 'var(--border)' }} />
+
+          {MOOD_CHIPS.map((m) => {
+            const selected = profile.mood === m.id;
+            return (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => onUpdateProfile({ mood: selected ? undefined : m.id })}
+                className={`t-pill cursor-pointer transition-transform active:scale-95 ${
+                  selected ? 't-pill-accent' : 't-pill-neutral'
+                }`}
+              >
+                {m.icon}
+                <span>{m.label}</span>
+              </button>
+            );
+          })}
+        </div>
       </header>
 
       {/* Zero-Delay Inline Quick Capture */}
@@ -473,9 +485,12 @@ export function HomeView({
         </button>
       </section>
 
-      {/* Compact Visual Course Folder Strip */}
+      {/* Compact Visual Course Folder Strip: Horizontal snap-carousel on mobile, grid on tablet/desktop */}
       <section aria-label="Mata kuliah">
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+        <div
+          className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-4 sm:mx-0 sm:grid sm:grid-cols-3 sm:px-0 lg:grid-cols-5"
+          style={{ touchAction: 'pan-x pan-y' }}
+        >
           {courses.map((c) => {
             const courseTasks = tasks.filter((t) => t.courseId === c.id);
             const courseDone = courseTasks.filter((t) => t.status === 'done').length;
@@ -486,7 +501,7 @@ export function HomeView({
                 key={c.id}
                 type="button"
                 onClick={() => onSelectCourse(c.id)}
-                className="t-sheet hover-border group flex flex-col justify-between p-3 text-left transition-[border-color,transform] duration-150 active:scale-[0.98]"
+                className="t-sheet hover-border group flex w-[136px] shrink-0 snap-start flex-col justify-between p-3 text-left transition-[border-color,transform] duration-150 active:scale-[0.98] sm:w-auto"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span

@@ -35,6 +35,7 @@
 
   --shadow-sheet: 0 18px 42px -10px rgba(24, 25, 23, 0.14), 0 4px 12px -2px rgba(24, 25, 23, 0.06);
   --shadow-float: 0 10px 26px -6px rgba(24, 25, 23, 0.12), 0 2px 6px -1px rgba(24, 25, 23, 0.05);
+  --shadow-dock: 0 16px 38px -8px rgba(15, 23, 42, 0.18), 0 4px 12px -2px rgba(15, 23, 42, 0.08);
 
   --font-sans: "Instrument Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-serif: "Instrument Serif", Georgia, serif;
@@ -78,8 +79,9 @@
   --ok-soft: rgba(74, 222, 128, 0.15);
   --ok-ink: #86EFAC;
 
-  --shadow-sheet: 0 22px 48px -10px rgba(0, 0, 0, 0.55), 0 4px 14px -2px rgba(0, 0, 0, 0.35);
-  --shadow-float: 0 12px 30px -6px rgba(0, 0, 0, 0.48), 0 2px 8px -1px rgba(0, 0, 0, 0.3);
+  --shadow-sheet: 0 22px 48px -10px rgba(0, 0, 0, 0.62), 0 4px 14px -2px rgba(0, 0, 0, 0.38);
+  --shadow-float: 0 12px 30px -6px rgba(0, 0, 0, 0.52), 0 2px 8px -1px rgba(0, 0, 0, 0.32);
+  --shadow-dock: 0 20px 44px -8px rgba(0, 0, 0, 0.78), 0 4px 14px -2px rgba(0, 0, 0, 0.5);
 }
 
 html {
@@ -92,13 +94,17 @@ html {
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  max-width: 100%;
+  overflow-x: clip;
 }
 
 body {
   min-height: 100dvh;
+  max-width: 100%;
   background-color: var(--bg-canvas);
   color: var(--ink);
-  overflow-x: hidden;
+  overflow-x: clip;
+  overscroll-behavior-y: none;
   caret-color: var(--accent);
 }
 
@@ -109,8 +115,8 @@ body {
 
 /* Custom subtle scrollbars */
 ::-webkit-scrollbar {
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
 }
 
 ::-webkit-scrollbar-track {
@@ -120,6 +126,15 @@ body {
 ::-webkit-scrollbar-thumb {
   background: var(--control);
   border-radius: 999px;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* Mobile-native baseline rules */
@@ -173,60 +188,129 @@ a:focus-visible,
   font-variant-numeric: tabular-nums;
 }
 
-/* Tactile button primitive */
-.t-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.45rem;
-  height: 2.35rem;
-  padding: 0 0.95rem;
-  border-radius: 999px;
-  font-size: 0.875rem;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-  transition:
-    transform 130ms var(--ease-out),
-    background-color 150ms ease,
-    border-color 150ms ease,
-    color 150ms ease;
-}
+@layer components {
+  /* Tactile button primitive (layered so Tailwind hidden/lg:hidden utilities win cleanly) */
+  .t-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    height: 2.35rem;
+    padding: 0 0.95rem;
+    border-radius: 999px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+    transition:
+      transform 130ms var(--ease-out),
+      background-color 150ms ease,
+      border-color 150ms ease,
+      color 150ms ease;
+  }
 
-.t-btn:active {
-  transform: scale(0.97);
-}
+  .t-btn:active {
+    transform: scale(0.97);
+  }
 
-.t-btn-sm {
-  height: 1.95rem;
-  padding: 0 0.72rem;
-  font-size: 0.8125rem;
-}
+  .t-btn-sm {
+    height: 1.95rem;
+    padding: 0 0.72rem;
+    font-size: 0.8125rem;
+  }
 
-.t-btn-primary {
-  background-color: var(--primary);
-  color: var(--primary-ink);
-}
+  .t-btn-primary {
+    background-color: var(--primary);
+    color: var(--primary-ink);
+  }
 
-.t-btn-accent {
-  background-color: var(--accent);
-  color: #FFFFFF;
-}
+  .t-btn-accent {
+    background-color: var(--accent);
+    color: #FFFFFF;
+  }
 
-.dark .t-btn-accent {
-  color: #0B1412;
-  font-weight: 600;
-}
+  .dark .t-btn-accent {
+    color: #0B1412;
+    font-weight: 600;
+  }
 
-.t-btn-secondary {
-  background-color: var(--bg-surface);
-  color: var(--ink);
-  border: 1px solid var(--border);
-}
+  .t-btn-secondary {
+    background-color: var(--bg-surface);
+    color: var(--ink);
+    border: 1px solid var(--border);
+  }
 
-.t-btn-ghost {
-  background-color: transparent;
-  color: var(--ink-muted);
+  .t-btn-ghost {
+    background-color: transparent;
+    color: var(--ink-muted);
+  }
+
+  /* Single-elevation sheet surface */
+  .t-sheet {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+  }
+
+  .t-input {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--ink);
+    padding: 0 0.75rem;
+    height: 2.4rem;
+    font-size: 0.9rem;
+    transition: border-color 140ms ease, background-color 140ms ease;
+  }
+
+  .t-input::placeholder {
+    color: var(--ink-faint);
+  }
+
+  .t-input:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+
+  /* Status pills */
+  .t-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    height: 1.5rem;
+    padding: 0 0.55rem;
+    border-radius: 7px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .t-pill-neutral {
+    background-color: var(--bg-subtle);
+    color: var(--ink-muted);
+  }
+
+  .t-pill-accent {
+    background-color: var(--accent-soft);
+    color: var(--accent-ink);
+  }
+
+  .t-pill-ok {
+    background-color: var(--ok-soft);
+    color: var(--ok-ink);
+  }
+
+  .t-pill-warn {
+    background-color: var(--warn-soft);
+    color: var(--warn-ink);
+  }
+
+  .t-pill-urgent {
+    background-color: var(--urgent-soft);
+    color: var(--urgent-ink);
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -252,72 +336,6 @@ a:focus-visible,
   }
 }
 
-/* Single-elevation sheet surface (border only, never nested card trays) */
-.t-sheet {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-}
-
-.t-input {
-  background-color: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  color: var(--ink);
-  padding: 0 0.75rem;
-  height: 2.35rem;
-  font-size: 0.9rem;
-  transition: border-color 140ms ease, background-color 140ms ease;
-}
-
-.t-input::placeholder {
-  color: var(--ink-faint);
-}
-
-.t-input:focus {
-  outline: none;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
-}
-
-/* Status pills */
-.t-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  height: 1.45rem;
-  padding: 0 0.52rem;
-  border-radius: 6px;
-  font-size: 0.75rem;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.t-pill-neutral {
-  background-color: var(--bg-subtle);
-  color: var(--ink-muted);
-}
-
-.t-pill-accent {
-  background-color: var(--accent-soft);
-  color: var(--accent-ink);
-}
-
-.t-pill-ok {
-  background-color: var(--ok-soft);
-  color: var(--ok-ink);
-}
-
-.t-pill-warn {
-  background-color: var(--warn-soft);
-  color: var(--warn-ink);
-}
-
-.t-pill-urgent {
-  background-color: var(--urgent-soft);
-  color: var(--urgent-ink);
-}
-
 /* Safe area helpers */
 .pt-safe {
   padding-top: env(safe-area-inset-top, 0px);
@@ -328,12 +346,20 @@ a:focus-visible,
 }
 
 .pb-mobile-nav {
-  padding-bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
+  padding-bottom: calc(6rem + env(safe-area-inset-bottom, 0px));
 }
 
-/* Reduced motion: keep gentle opacity transitions, strip movement */
+/* Reduced motion & transparency accessibility */
 @media (prefers-reduced-motion: reduce) {
   .t-btn:active {
     transform: none;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .ios-glass-dock {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    background-color: var(--bg-elevated) !important;
   }
 }

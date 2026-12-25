@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MotionConfig } from 'motion/react';
-import { Bell, Cloud, CloudOff, Compass, LogIn, Settings, ShieldCheck } from 'lucide-react';
+import { Bell, Compass, LogIn, Settings, ShieldCheck } from 'lucide-react';
 import { Toaster, toast } from 'sonner';
 import { AuthModal } from './components/AuthModal';
 import { CharacterAvatar } from './components/CharacterAvatar';
@@ -24,6 +24,11 @@ import {
 } from './lib/api';
 import { DEFAULT_DICEBEAR_CONFIG } from './lib/dicebear';
 import { formatDueLabel, parseQuickTaskInput } from './lib/format';
+import {
+  checkAndDispatchDeadlineNotifications,
+  ensureNotificationPermission,
+  sendNativeDeviceNotification
+} from './lib/notifications';
 import { playSubtleChime } from './lib/sound';
 import { CalendarView } from './views/CalendarView';
 import { HomeView } from './views/HomeView';
@@ -38,31 +43,49 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
-const PUBLIC_PAGES: PublicPageId[] = ['beranda', 'fitur', 'ekosistem', 'panduan', 'kontak'];
+const PUBLIC_PAGES: PublicPageId[] = ['beranda', 'fitur', 'panduan', 'kontak'];
 
 const PAGE_SEO_TITLES: Record<PublicPageId, string> = {
   beranda: 'Kala - Ruang Kerja Mahasiswa',
   fitur: 'Fitur Tugas, Catatan & Patungan - Kala',
-  ekosistem: 'Ekosistem Cloud & Keamanan - Kala',
   panduan: 'Panduan & Pintasan Cepat - Kala',
   kontak: 'Kontak & Masukan Mahasiswa - Kala'
 };
 
-function parseRouteFromHash(): { mode: 'landing' | 'workspace'; page: PublicPageId } {
+function parseRouteFromHash(isAuthenticated: boolean): {
+  mode: 'landing' | 'workspace';
+  page: PublicPageId;
+} {
   if (typeof window === 'undefined') return { mode: 'landing', page: 'beranda' };
   const raw = window.location.hash.replace(/^#\/?/, '').toLowerCase();
-  if (raw === 'app' || raw === 'workspace' || raw === 'ruang-kerja') {
+  if ((raw === 'app' || raw === 'workspace' || raw === 'ruang-kerja') && isAuthenticated) {
     return { mode: 'workspace', page: 'beranda' };
   }
   if (PUBLIC_PAGES.includes(raw as PublicPageId)) {
     return { mode: 'landing', page: raw as PublicPageId };
   }
-  // Default to the interactive multi-page front door so visitors see Beranda/Fitur/Panduan/Kontak + Right Login
   return { mode: 'landing', page: 'beranda' };
+}
+
+function useIsMobileViewport(): boolean {
+  const [isMobile, setIsMobile] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth < 768 : false
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)');
+    const onChange = (e: MediaQueryListEvent) => setIsMobile(e.matches);
+    setIsMobile(mq.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  return isMobile;
 }
 
 export function App() {
   const store = useWorkspaceStore();
+  const isMobileViewport = useIsMobileViewport();
   const {
     mode: themeMode,
     lightPreset,
@@ -79,9 +102,10 @@ export function App() {
     store.state.notifPrefs.sound
   );
 
-  const initialRoute = parseRouteFromHash();
+  const initialRoute = parseRouteFromHash(Boolean(store.state.profile.isLoggedIn));
   const [surfaceMode, setSurfaceMode] = useState<'landing' | 'workspace'>(initialRoute.mode);
   const [publicPage, setPublicPage] = useState<PublicPageId>(initialRoute.page);
+  const [isDemoSession, setIsDemoSession] = useState(false);
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [activeView, setActiveView] = useState<ViewId>('home');
@@ -90,9 +114,7 @@ export function App() {
     store.state.notes[0]?.id || null
   );
 
-  // Cloud backend status & hybrid sync state
   const [backendConfig, setBackendConfig] = useState<BackendConfig | null>(null);
-  const [syncStatus, setSyncStatus] = useState<'local' | 'syncing' | 'synced' | 'error'>('local');
   const skipNextPushRef = useRef(false);
   const cloudReadyRef = useRef(false);
 
@@ -100,13 +122,66 @@ export function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
+  const [authInitialTab, setAuthInitialTab] = useState<'login' | 'register'>('login');
   const [avatarStudioOpen, setAvatarStudioOpen] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [presetTaskDate, setPresetTaskDate] = useState<string | undefined>(undefined);
   const [openPatunganCreateSignal, setOpenPatunganCreateSignal] = useState(false);
 
-  // Hydrate runtime config & existing Better Auth session from Cloudflare Worker
+  const openAuthModal = useCallback((tab: 'login' | 'register' = 'login') => {
+    setAuthInitialTab(tab);
+    setAuthOpen(true);
+  }, []);
+
+  const navigatePublicPage = useCallback((nextPage: PublicPageId) => {
+    setSurfaceMode('landing');
+    setPublicPage(nextPage);
+    window.history.pushState(null, '', `#${nextPage}`);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, []);
+
+  const enterWorkspaceAuthenticated = useCallback(
+    (targetView?: ViewId) => {
+      if (!store.state.profile.isLoggedIn) {
+        openAuthModal('login');
+        return;
+      }
+      if (targetView) setActiveView(targetView);
+      setIsDemoSession(false);
+      setSurfaceMode('workspace');
+      window.history.pushState(null, '', '#ruang-kerja');
+      window.scrollTo({ top: 0 });
+    },
+    [openAuthModal, store.state.profile.isLoggedIn]
+  );
+
+  const enterDemoWorkspace = useCallback(
+    (targetView?: ViewId) => {
+      if (!store.state.profile.isLoggedIn && !isDemoSession) {
+        store.resetToEphemeralDemo();
+      }
+      if (targetView) setActiveView(targetView);
+      setIsDemoSession(true);
+      setSurfaceMode('workspace');
+      window.history.pushState(null, '', '#demo');
+      window.scrollTo({ top: 0 });
+    },
+    [isDemoSession, store]
+  );
+
+  // If unauthenticated on initial load and URL had #ruang-kerja or #demo, clean up hash to #beranda
+  useEffect(() => {
+    if (!store.state.profile.isLoggedIn) {
+      const raw = window.location.hash.replace(/^#\/?/, '').toLowerCase();
+      if (raw === 'ruang-kerja' || raw === 'workspace' || raw === 'app' || raw === 'demo' || raw === 'ekosistem') {
+        window.history.replaceState(null, '', '#beranda');
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Hydrate runtime config & existing Better Auth session from server
   useEffect(() => {
     let active = true;
     (async () => {
@@ -129,15 +204,13 @@ export function App() {
               isLoggedIn: true
             }
           });
-          setSyncStatus('synced');
         } else {
           store.updateProfile({
             name: session.user.name,
             email: session.user.email,
             isLoggedIn: true
           });
-          setSyncStatus('syncing');
-          const res = await pushCloudWorkspace({
+          await pushCloudWorkspace({
             ...store.state,
             profile: {
               ...store.state.profile,
@@ -146,25 +219,26 @@ export function App() {
               isLoggedIn: true
             }
           });
-          if (active) setSyncStatus(res.ok ? 'synced' : 'error');
         }
         cloudReadyRef.current = true;
+        setIsDemoSession(false);
       } else {
         cloudReadyRef.current = false;
-        setSyncStatus('local');
         if (store.state.profile.isLoggedIn) {
-          store.updateProfile({ isLoggedIn: false });
+          store.resetToEphemeralDemo();
+          setSurfaceMode('landing');
+          setPublicPage('beranda');
+          window.history.replaceState(null, '', '#beranda');
         }
       }
     })();
     return () => {
       active = false;
     };
-    // Run once on initial boot
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Debounced auto-sync to Cloudflare D1 whenever workspace state changes while authenticated
+  // Silent debounced background cloud sync when authenticated
   useEffect(() => {
     if (!store.state.profile.isLoggedIn || !cloudReadyRef.current) return;
     if (skipNextPushRef.current) {
@@ -172,26 +246,16 @@ export function App() {
       return;
     }
 
-    setSyncStatus('syncing');
-    const timer = window.setTimeout(async () => {
-      const res = await pushCloudWorkspace(store.state);
-      setSyncStatus(res.ok ? 'synced' : 'error');
+    const timer = window.setTimeout(() => {
+      void pushCloudWorkspace(store.state);
     }, 650);
 
     return () => window.clearTimeout(timer);
   }, [store.state]);
 
-  const enterWorkspace = useCallback((targetView?: ViewId) => {
-    if (targetView) {
-      setActiveView(targetView);
-    }
-    setSurfaceMode('workspace');
-    window.history.pushState(null, '', '#ruang-kerja');
-    window.scrollTo({ top: 0 });
-  }, []);
-
   const handleAuthSuccess = useCallback(
     async (user: AuthUser, patch?: Partial<typeof store.state.profile>, isNewAccount = false) => {
+      setIsDemoSession(false);
       if (!isNewAccount) {
         const cloud = await pullCloudWorkspace();
         if (cloud?.snapshot) {
@@ -207,8 +271,9 @@ export function App() {
               isLoggedIn: true
             }
           });
-          setSyncStatus('synced');
-          enterWorkspace();
+          setSurfaceMode('workspace');
+          window.history.pushState(null, '', '#ruang-kerja');
+          window.scrollTo({ top: 0 });
           return;
         }
       }
@@ -223,39 +288,49 @@ export function App() {
       skipNextPushRef.current = true;
       cloudReadyRef.current = true;
       store.updateProfile(nextProfile);
-      setSyncStatus('syncing');
-      const res = await pushCloudWorkspace({ ...store.state, profile: nextProfile });
-      setSyncStatus(res.ok ? 'synced' : 'error');
-      enterWorkspace();
+      await pushCloudWorkspace({ ...store.state, profile: nextProfile });
+      setSurfaceMode('workspace');
+      window.history.pushState(null, '', '#ruang-kerja');
+      window.scrollTo({ top: 0 });
     },
-    [enterWorkspace, store]
+    [store]
   );
 
   const handleSignOut = useCallback(() => {
     cloudReadyRef.current = false;
-    setSyncStatus('local');
-    store.updateProfile({ isLoggedIn: false });
+    setIsDemoSession(false);
+    store.resetToEphemeralDemo();
+    setSurfaceMode('landing');
+    setPublicPage('beranda');
+    window.history.pushState(null, '', '#beranda');
+    window.scrollTo({ top: 0 });
   }, [store]);
 
-  // Sync browser Back/Forward navigation across multi-page public site & workspace
+  // Sync browser Back/Forward navigation
   useEffect(() => {
     const onHashChange = () => {
-      const next = parseRouteFromHash();
-      setSurfaceMode(next.mode);
-      setPublicPage(next.page);
+      const raw = window.location.hash.replace(/^#\/?/, '').toLowerCase();
+      if (raw === 'demo' && isDemoSession) {
+        setSurfaceMode('workspace');
+        return;
+      }
+      if ((raw === 'ruang-kerja' || raw === 'workspace' || raw === 'app') && store.state.profile.isLoggedIn) {
+        setSurfaceMode('workspace');
+        return;
+      }
+      if (PUBLIC_PAGES.includes(raw as PublicPageId)) {
+        setSurfaceMode('landing');
+        setPublicPage(raw as PublicPageId);
+      } else {
+        setSurfaceMode('landing');
+        setPublicPage('beranda');
+      }
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
-  }, []);
+  }, [isDemoSession, store.state.profile.isLoggedIn]);
 
-  const navigatePublicPage = useCallback((nextPage: PublicPageId) => {
-    setSurfaceMode('landing');
-    setPublicPage(nextPage);
-    window.history.pushState(null, '', `#${nextPage}`);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
-
-  // Keep document.title dynamically synced per page for SEO & clear browser tab titles
+  // Keep document.title dynamically synced per page
   useEffect(() => {
     if (surfaceMode === 'landing') {
       document.title = PAGE_SEO_TITLES[publicPage] || 'Kala - Ruang Kerja Mahasiswa';
@@ -263,6 +338,72 @@ export function App() {
       document.title = 'Kala - Ruang Kerja Mahasiswa';
     }
   }, [surfaceMode, publicPage]);
+
+  // Listen to Service Worker notification clicks (tapping a push notification on phone opens that task!)
+  useEffect(() => {
+    if (!('serviceWorker' in navigator)) return;
+    const onSwMessage = (event: MessageEvent) => {
+      if (event.data?.type === 'KALA_OPEN_TASK') {
+        if (store.state.profile.isLoggedIn || isDemoSession) {
+          setSurfaceMode('workspace');
+        }
+        if (event.data.taskId) {
+          setEditingTaskId(event.data.taskId);
+          setPresetTaskDate(undefined);
+          setInspectorOpen(true);
+        }
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', onSwMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onSwMessage);
+  }, [isDemoSession, store.state.profile.isLoggedIn]);
+
+  // Automatic Background & Foreground Deadline Push Notification Engine
+  useEffect(() => {
+    if (!store.state.profile.isLoggedIn && !isDemoSession) return;
+
+    const runCheck = () => {
+      void checkAndDispatchDeadlineNotifications({
+        tasks: store.state.tasks,
+        schedule: store.state.schedule,
+        notifPrefs: store.state.notifPrefs,
+        onInAppAlert: ({ title, body, taskId }) => {
+          toast.info(title, {
+            id: 'kala-auto-deadline',
+            description: body,
+            action: taskId
+              ? {
+                  label: 'Buka',
+                  onClick: () => {
+                    setEditingTaskId(taskId);
+                    setInspectorOpen(true);
+                  }
+                }
+              : undefined
+          });
+        }
+      });
+    };
+
+    const initialTimer = window.setTimeout(runCheck, 3500);
+    const interval = window.setInterval(runCheck, 5 * 60_000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') runCheck();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
+    return () => {
+      window.clearTimeout(initialTimer);
+      window.clearInterval(interval);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [
+    isDemoSession,
+    store.state.notifPrefs,
+    store.state.profile.isLoggedIn,
+    store.state.schedule,
+    store.state.tasks
+  ]);
 
   // PWA Install Prompt
   const [installPrompt, setInstallPrompt] = useState<BeforeInstallPromptEvent | null>(null);
@@ -282,7 +423,7 @@ export function App() {
     const res = await installPrompt.userChoice;
     if (res.outcome === 'accepted') {
       setInstallPrompt(null);
-      toast.success('Kala berhasil dipasang ke perangkat');
+      toast.success('Kala berhasil dipasang ke perangkat', { id: 'kala-pwa-install' });
     }
   };
 
@@ -310,12 +451,12 @@ export function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [openNewTaskModal, surfaceMode]);
 
-  const triggerTestPush = useCallback(() => {
-    const sorted = [...store.metrics.pendingTasks].sort((a, b) =>
-      a.dueDate.localeCompare(b.dueDate)
+  const triggerTestPush = useCallback(async () => {
+    const sorted = [...store.metrics.pendingTasks].sort(
+      (a, b) => a.dueDate.localeCompare(b.dueDate) || a.dueTime.localeCompare(b.dueTime)
     );
     const next = sorted[0];
-    const title = 'Pengingat Tenggat Kala';
+    const title = next ? 'Pengingat Tenggat Tugas' : 'Semua Tugas Tuntas';
     const body = next
       ? `${next.title} (${formatDueLabel(store.todayIso, next.dueDate, next.dueTime, next.status).text})`
       : 'Semua tugas sudah diserahkan. Tidak ada tenggat mendesak.';
@@ -324,11 +465,22 @@ export function App() {
       playSubtleChime('notif');
     }
 
-    toast.info(title, {
+    // Request device notification permission if still default, then dispatch real OS/Phone SW notification
+    await ensureNotificationPermission();
+    const sentNative = await sendNativeDeviceNotification({
+      title,
+      body,
+      tag: 'kala-deadline-reminder',
+      taskId: next?.id
+    });
+
+    // Single deduplicated top banner toast (never stacks multiple boxes on screen!)
+    toast.info(sentNative ? 'Notifikasi dikirim ke perangkat' : title, {
+      id: 'kala-deadline-reminder',
       description: body,
       action: next
         ? {
-            label: 'Lihat tugas',
+            label: 'Lihat',
             onClick: () => {
               setEditingTaskId(next.id);
               setInspectorOpen(true);
@@ -336,14 +488,6 @@ export function App() {
           }
         : undefined
     });
-
-    if ('Notification' in window && Notification.permission === 'granted') {
-      try {
-        new Notification(title, { body, icon: '/pwa-192.svg' });
-      } catch {
-        // ignore
-      }
-    }
   }, [store.metrics.pendingTasks, store.todayIso, store.state.notifPrefs.sound]);
 
   const openExistingTask = (taskId: string) => {
@@ -375,21 +519,24 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
+      {/* Sleek non-intrusive notifications: top-center banner on mobile, top-right on desktop */}
       <Toaster
         theme={resolvedTheme}
-        position="bottom-right"
+        position={isMobileViewport ? 'top-center' : 'top-right'}
+        visibleToasts={2}
         richColors
         closeButton
-        offset={20}
-        mobileOffset={74}
+        offset={18}
+        mobileOffset={12}
       />
 
       {surfaceMode === 'landing' ? (
         <LandingSite
           page={publicPage}
           onNavigatePage={navigatePublicPage}
-          onEnterWorkspace={enterWorkspace}
-          onOpenAuth={() => setAuthOpen(true)}
+          onEnterWorkspace={enterWorkspaceAuthenticated}
+          onTryDemo={enterDemoWorkspace}
+          onOpenAuth={openAuthModal}
           onOpenAvatarStudio={() => setAvatarStudioOpen(true)}
           profile={store.state.profile}
           backendConfig={backendConfig}
@@ -405,7 +552,6 @@ export function App() {
         />
       ) : (
         <div className="min-h-[100dvh] lg:flex">
-          {/* Gemini-style Smooth Resizable Sidebar with Direct Course Manager & Morphing Icon */}
           <Sidebar
             collapsed={sidebarCollapsed}
             onSetCollapsed={setSidebarCollapsed}
@@ -445,6 +591,7 @@ export function App() {
               activeView={activeView}
               onNavigate={setActiveView}
               profile={store.state.profile}
+              isDemoMode={isDemoSession}
               themeMode={themeMode}
               resolvedTheme={resolvedTheme}
               lightPreset={lightPreset}
@@ -457,62 +604,33 @@ export function App() {
               onOpenPalette={() => setPaletteOpen(true)}
               onOpenNewTask={() => openNewTaskModal()}
               onOpenSettings={() => setSettingsOpen(true)}
-              onOpenAvatarStudio={() => setAvatarStudioOpen(true)}
+              onOpenAuth={() => openAuthModal('login')}
+              onNavigateLanding={() => navigatePublicPage('beranda')}
             />
 
-            <main className="pb-mobile-nav flex-1 px-4 pt-5 sm:px-7 lg:px-10 lg:pt-5 lg:pb-14">
-              {/* Single Centered Container (Zero Outer Margin Mismatch / Zero Excess Gap!) */}
+            <main className="pb-mobile-nav flex-1 px-4 pt-4 sm:px-7 sm:pt-5 lg:px-10 lg:pt-5 lg:pb-14">
               <div className="mx-auto w-full max-w-[1120px]">
-                {/* Desktop Aligned Top-Right Action Bar inside the centered 1120px column */}
-                <div className="mb-3.5 hidden items-center justify-between border-b pb-3 lg:flex" style={{ borderColor: 'var(--rule)' }}>
+                {/* Clean Desktop Top Bar (No technical 'Cloud D1' clutter!) */}
+                <div
+                  className="mb-3.5 hidden items-center justify-between border-b pb-3 lg:flex"
+                  style={{ borderColor: 'var(--rule)' }}
+                >
                   <button
                     type="button"
                     onClick={() => navigatePublicPage('beranda')}
                     className="t-btn t-btn-ghost t-btn-sm !h-8 !px-2.5 !text-[12.5px]"
-                    title="Lihat halaman utama web Kala (Beranda, Fitur, Panduan, Kontak)"
+                    title="Lihat halaman utama web Kala"
                   >
                     <Compass className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
                     <span>Halaman Web</span>
                   </button>
 
                   <div className="flex items-center gap-1.5">
-                    {store.state.profile.isLoggedIn && (
-                      <span
-                        className="inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[11.5px] font-medium"
-                        style={{
-                          backgroundColor: 'var(--bg-surface)',
-                          borderColor: 'var(--border)',
-                          color:
-                            syncStatus === 'error'
-                              ? 'var(--urgent)'
-                              : syncStatus === 'synced'
-                                ? 'var(--ok)'
-                                : 'var(--ink-muted)'
-                        }}
-                        title="Status sinkronisasi ruang kerja ke Cloudflare D1"
-                      >
-                        {syncStatus === 'error' ? (
-                          <CloudOff className="h-3 w-3" />
-                        ) : (
-                          <Cloud className="h-3 w-3" />
-                        )}
-                        <span>
-                          {syncStatus === 'syncing'
-                            ? 'Menyimpan...'
-                            : syncStatus === 'synced'
-                              ? 'Cloud D1'
-                              : syncStatus === 'error'
-                                ? 'Gagal sync'
-                                : 'Lokal'}
-                        </span>
-                      </span>
-                    )}
-
                     <button
                       type="button"
                       onClick={triggerTestPush}
                       className="t-btn t-btn-ghost t-btn-sm !h-8 !px-2.5 !text-[12.5px]"
-                      title="Kirim uji notifikasi pengingat"
+                      title="Kirim notifikasi pengingat tenggat ke perangkat"
                     >
                       <Bell className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
                       <span>Uji pengingat</span>
@@ -535,7 +653,7 @@ export function App() {
                       type="button"
                       onClick={() => setSettingsOpen(true)}
                       aria-label="Pengaturan Kala"
-                      title="Pengaturan pengingat & cadangan data"
+                      title="Pengaturan notifikasi & cadangan data"
                       className="hover-row inline-flex h-8 w-8 items-center justify-center rounded-[9px] transition-colors"
                       style={{ color: 'var(--ink-muted)' }}
                     >
@@ -544,7 +662,7 @@ export function App() {
 
                     <button
                       type="button"
-                      onClick={() => setAuthOpen(true)}
+                      onClick={() => openAuthModal('login')}
                       className="hover-border ml-0.5 inline-flex h-8 items-center gap-2 rounded-full border px-3 text-[12.5px] font-medium transition-all active:scale-95"
                       style={{
                         backgroundColor: 'var(--bg-surface)',
@@ -565,7 +683,7 @@ export function App() {
                       ) : (
                         <>
                           <LogIn className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
-                          <span>Masuk</span>
+                          <span>Masuk / Simpan</span>
                         </>
                       )}
                     </button>
@@ -576,6 +694,7 @@ export function App() {
                   <HomeView
                     todayIso={store.todayIso}
                     profile={store.state.profile}
+                    isDemoMode={isDemoSession}
                     courses={store.state.courses}
                     schedule={store.state.schedule}
                     tasks={store.state.tasks}
@@ -602,6 +721,7 @@ export function App() {
                     onTestPush={triggerTestPush}
                     onOpenSettings={() => setSettingsOpen(true)}
                     onOpenAvatarStudio={() => setAvatarStudioOpen(true)}
+                    onOpenAuth={() => openAuthModal('register')}
                   />
                 )}
 
@@ -675,6 +795,7 @@ export function App() {
               onNavigate={setActiveView}
               pendingTaskCount={store.metrics.pendingTasks.length}
               unpaidPeopleCount={store.metrics.unpaidPeople}
+              resolvedTheme={resolvedTheme}
             />
           </div>
         </div>
@@ -698,26 +819,30 @@ export function App() {
         patungan={store.state.patungan}
         resolvedTheme={resolvedTheme}
         onNavigate={(v) => {
-          enterWorkspace();
-          setActiveView(v);
+          if (store.state.profile.isLoggedIn) enterWorkspaceAuthenticated(v);
+          else enterDemoWorkspace(v);
         }}
         onOpenTask={(id) => {
-          enterWorkspace();
+          if (store.state.profile.isLoggedIn) enterWorkspaceAuthenticated();
+          else enterDemoWorkspace();
           openExistingTask(id);
         }}
         onQuickCreateTask={handleQuickCreateFromString}
         onOpenNewTaskModal={() => openNewTaskModal()}
         onSelectNote={(id) => {
-          enterWorkspace();
+          if (store.state.profile.isLoggedIn) enterWorkspaceAuthenticated('notes');
+          else enterDemoWorkspace('notes');
           setActiveNoteId(id);
         }}
         onCreateNote={() => {
-          enterWorkspace();
+          if (store.state.profile.isLoggedIn) enterWorkspaceAuthenticated('notes');
+          else enterDemoWorkspace('notes');
           const id = store.createNote();
           setActiveNoteId(id);
         }}
         onOpenNewPatungan={() => {
-          enterWorkspace();
+          if (store.state.profile.isLoggedIn) enterWorkspaceAuthenticated('patungan');
+          else enterDemoWorkspace('patungan');
           setOpenPatunganCreateSignal(true);
         }}
         onToggleTheme={cycleTheme}
@@ -740,16 +865,18 @@ export function App() {
         onUpdate={store.updateTask}
         onDelete={store.deleteTask}
         onStartFocus={(id) => startFocusOnTask(id)}
-        onOpenAuth={() => setAuthOpen(true)}
+        onOpenAuth={() => openAuthModal('login')}
       />
 
       <AuthModal
         open={authOpen}
+        initialTab={authInitialTab}
         onClose={() => setAuthOpen(false)}
         profile={store.state.profile}
         resolvedTheme={resolvedTheme}
         backendConfig={backendConfig}
         onAuthSuccess={handleAuthSuccess}
+        onTryDemo={() => enterDemoWorkspace()}
         onSignOut={handleSignOut}
         onOpenAvatarStudio={() => setAvatarStudioOpen(true)}
       />

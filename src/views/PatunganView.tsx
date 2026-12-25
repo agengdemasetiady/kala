@@ -204,11 +204,11 @@ export function PatunganView({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Header */}
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <h1 className="text-[22px] font-semibold tracking-[-0.02em]">Patungan</h1>
+      <header className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="hidden text-[22px] font-semibold tracking-[-0.02em] lg:block">Patungan</h1>
           <span className="t-pill t-pill-accent num">
             Terkumpul {formatRp(metrics.collectedTotal)}
           </span>
@@ -324,33 +324,33 @@ export function PatunganView({
 
                     return (
                       <div key={m.id} style={{ borderColor: 'var(--rule)' }}>
-                        <div className="hover-row flex flex-wrap items-center justify-between gap-2.5 px-5 py-2.5 transition-colors">
+                        <div className="hover-row flex items-center justify-between gap-2 px-4 py-2.5 transition-colors sm:px-5">
                           <div className="flex min-w-0 items-center gap-2.5">
                             <CharacterAvatar
                               name={m.name}
-                              size={32}
-                              className="ring-1 ring-[var(--border)]"
+                              size={30}
+                              className="shrink-0 ring-1 ring-[var(--border)]"
                             />
                             <div className="min-w-0">
                               <div className="truncate text-[13.5px] font-medium">{m.name}</div>
                               {isPartial ? (
-                                <div className="num text-[11.5px]" style={{ color: 'var(--warn)' }}>
-                                  Bayar {formatRp(paidAmt)} · kurang {formatRp(rem)}
+                                <div className="num truncate text-[11px] sm:text-[11.5px]" style={{ color: 'var(--warn)' }}>
+                                  Bayar {formatRp(paidAmt)} · sisa {formatRp(rem)}
                                 </div>
                               ) : (
-                                <div className="num text-[11.5px]" style={{ color: 'var(--ink-muted)' }}>
-                                  Tagihan {formatRp(m.share)}
+                                <div className="num truncate text-[11px] sm:text-[11.5px]" style={{ color: 'var(--ink-muted)' }}>
+                                  {formatRp(m.share)}
                                 </div>
                               )}
                             </div>
                           </div>
 
-                          <div className="ml-auto flex items-center gap-1.5">
+                          <div className="flex shrink-0 items-center gap-1.5">
                             <button
                               type="button"
                               onClick={() => openMemberEditor(p.id, m)}
                               title="Cicil setengah atau ubah nominal pembayaran"
-                              className="hover-border inline-flex h-6.5 items-center gap-1 rounded-md border px-2 text-[11.5px] font-medium transition-colors"
+                              className="hover-border inline-flex h-6.5 items-center gap-1 rounded-md border px-2 text-[11px] font-medium transition-colors sm:text-[11.5px]"
                               style={{
                                 backgroundColor: editorOpen ? 'var(--accent-soft)' : 'var(--bg-surface)',
                                 borderColor: editorOpen ? 'var(--accent)' : 'var(--border)',
@@ -358,7 +358,7 @@ export function PatunganView({
                               }}
                             >
                               <Coins className="h-3 w-3" />
-                              <span>Cicil / Edit</span>
+                              <span>Cicil</span>
                             </button>
 
                             <button
@@ -377,8 +377,8 @@ export function PatunganView({
                                 {isFull
                                   ? 'Lunas'
                                   : isPartial
-                                    ? `Cicil ${Math.round((paidAmt / m.share) * 100)}%`
-                                    : 'Tandai lunas'}
+                                    ? `${Math.round((paidAmt / m.share) * 100)}%`
+                                    : 'Lunasi'}
                               </span>
                             </button>
                           </div>
@@ -631,20 +631,19 @@ export function PatunganView({
             </div>
           </div>
 
-          <div>
-            <div className="mb-1.5 flex items-center justify-between">
-              <span className="text-[13px] font-medium">Cara pembagian biaya</span>
-              <SegmentedControl
-                id="patungan-split-mode"
-                ariaLabel="Cara bagi biaya"
-                value={splitMode}
-                onChange={setSplitMode}
-                options={[
-                  { value: 'equal', label: 'Bagi Rata' },
-                  { value: 'custom', label: 'Nominal Berbeda' }
-                ]}
-              />
-            </div>
+          <div className="space-y-1.5">
+            <span className="block text-[13px] font-medium">Cara pembagian biaya</span>
+            <SegmentedControl
+              id="patungan-split-mode"
+              ariaLabel="Cara bagi biaya"
+              fullWidth
+              value={splitMode}
+              onChange={setSplitMode}
+              options={[
+                { value: 'equal', label: 'Bagi Rata' },
+                { value: 'custom', label: 'Nominal Berbeda' }
+              ]}
+            />
           </div>
 
           {splitMode === 'equal' && (

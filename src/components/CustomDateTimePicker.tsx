@@ -120,7 +120,7 @@ export function CustomDatePicker({ value, onChange, ariaLabel }: CustomDatePicke
               boxShadow: 'var(--shadow-sheet)',
               transformOrigin: 'top left'
             }}
-            className="absolute left-0 z-50 mt-1.5 w-[284px] rounded-[15px] border p-3.5"
+            className="absolute left-0 z-50 mt-1.5 w-[min(280px,calc(100vw-2.5rem))] rounded-[15px] border p-3"
           >
             {/* Quick Presets */}
             <div className="mb-3 flex flex-wrap gap-1.5">
@@ -340,7 +340,7 @@ export function CustomTimePicker({
               boxShadow: 'var(--shadow-sheet)',
               transformOrigin: 'top left'
             }}
-            className="absolute right-0 z-50 mt-1.5 w-[248px] rounded-[15px] border p-3 sm:left-0 sm:right-auto"
+            className="absolute right-0 z-50 mt-1.5 w-[min(244px,calc(100vw-2.5rem))] rounded-[15px] border p-3 sm:left-0 sm:right-auto"
           >
             <div className="mb-2 text-[11px] font-medium" style={{ color: 'var(--ink-faint)' }}>
               Jam cepat

@@ -23,7 +23,7 @@ import type {
   WorkspaceState
 } from '../types';
 
-const STORAGE_KEY = 'tuntas_workspace_v2';
+const STORAGE_KEY = 'kala_auth_workspace_v3';
 
 function loadInitialState(): WorkspaceState {
   try {
@@ -32,6 +32,7 @@ function loadInitialState(): WorkspaceState {
       const parsed = JSON.parse(raw) as WorkspaceState;
       if (
         parsed &&
+        parsed.profile?.isLoggedIn &&
         Array.isArray(parsed.tasks) &&
         Array.isArray(parsed.notes) &&
         Array.isArray(parsed.patungan) &&
@@ -42,18 +43,31 @@ function loadInitialState(): WorkspaceState {
       }
     }
   } catch {
-    // fallback to seed
+    // fallback to fresh demo seed in memory
   }
-  return createSeedState();
+  const seed = createSeedState();
+  return {
+    ...seed,
+    profile: {
+      ...seed.profile,
+      isLoggedIn: false
+    }
+  };
 }
 
 export function useWorkspaceStore() {
   const [state, setState] = useState<WorkspaceState>(loadInitialState);
   const todayIso = getTodayIso();
 
+  // Only persist locally when the user is logged into their account.
+  // Demo / Guest mode runs strictly in memory so refreshing resets cleanly without leaving permanent guest state.
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (state.profile.isLoggedIn) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } else {
+        localStorage.removeItem(STORAGE_KEY);
+      }
     } catch {
       // ignore quota errors
     }
@@ -528,8 +542,39 @@ export function useWorkspaceStore() {
 
   const resetToSeed = useCallback(() => {
     const seed = createSeedState();
-    setState(seed);
-    toast.success('Data dikembalikan ke data contoh Semester 1');
+    setState((prev) => ({
+      ...seed,
+      profile: prev.profile.isLoggedIn
+        ? {
+            ...seed.profile,
+            name: prev.profile.name,
+            email: prev.profile.email,
+            major: prev.profile.major,
+            dicebear: prev.profile.dicebear,
+            isLoggedIn: true
+          }
+        : {
+            ...seed.profile,
+            isLoggedIn: false
+          }
+    }));
+    toast.success('Data dikembalikan ke contoh Semester 1', { id: 'kala-reset-seed' });
+  }, []);
+
+  const resetToEphemeralDemo = useCallback(() => {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    const seed = createSeedState();
+    setState({
+      ...seed,
+      profile: {
+        ...seed.profile,
+        isLoggedIn: false
+      }
+    });
   }, []);
 
   const importWorkspaceJson = useCallback((rawJson: string): boolean => {
@@ -586,6 +631,7 @@ export function useWorkspaceStore() {
     addCourse,
     deleteCourse,
     resetToSeed,
+    resetToEphemeralDemo,
     importWorkspaceJson,
     replaceWorkspaceState
   };

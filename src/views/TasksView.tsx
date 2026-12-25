@@ -108,9 +108,9 @@ export function TasksView({
   ];
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <header className="flex items-center justify-between gap-3">
+    <div className="space-y-4 sm:space-y-5">
+      {/* Desktop Header (MobileTopBar already renders title + '+' on mobile) */}
+      <header className="hidden items-center justify-between gap-3 lg:flex">
         <h1 className="text-[22px] font-semibold tracking-[-0.02em]">Tugas</h1>
 
         <button type="button" onClick={onOpenNewTaskModal} className="t-btn t-btn-primary t-btn-sm">
@@ -127,9 +127,9 @@ export function TasksView({
         onAddTask={onAddTaskQuick}
       />
 
-      {/* Filter Toolbar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+      {/* Filter Toolbar - Zero horizontal page overflow on 360px phones */}
+      <div className="space-y-2.5">
+        <div className="no-scrollbar -mx-4 flex items-center overflow-x-auto px-4 sm:mx-0 sm:px-0">
           <SegmentedControl
             id="task-status-filter"
             ariaLabel="Filter status tugas"
@@ -142,82 +142,88 @@ export function TasksView({
               { value: 'done', label: 'Diserahkan', count: counts.done }
             ]}
           />
-
-          <CustomSelect
-            ariaLabel="Filter mata kuliah"
-            variant="pill"
-            value={courseFilter}
-            onChange={onChangeCourseFilter}
-            options={[
-              { value: 'all', label: 'Semua mata kuliah' },
-              ...courses.map((c) => ({
-                value: c.id,
-                label: c.short,
-                sub: c.name,
-                color: c.color,
-                badge: `${c.sks} SKS`
-              }))
-            ]}
-          />
-
-          <CustomSelect
-            ariaLabel="Filter prioritas"
-            variant="pill"
-            value={priorityFilter}
-            onChange={setPriorityFilter}
-            options={[
-              { value: 'all', label: 'Semua prioritas' },
-              {
-                value: 'high',
-                label: 'Prioritas utama',
-                icon: <Flame className="h-3.5 w-3.5" style={{ color: 'var(--urgent)' }} />
-              },
-              { value: 'normal', label: 'Normal' },
-              { value: 'low', label: 'Santai' }
-            ]}
-          />
-
-          {(courseFilter !== 'all' || priorityFilter !== 'all') && (
-            <button
-              type="button"
-              onClick={() => {
-                onChangeCourseFilter('all');
-                setPriorityFilter('all');
-              }}
-              className="t-btn t-btn-ghost t-btn-sm !h-7 !px-2 !text-[12px]"
-            >
-              <X className="h-3 w-3" />
-              <span>Reset filter</span>
-            </button>
-          )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="relative">
-            <Search
-              className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2"
-              style={{ color: 'var(--ink-faint)' }}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <CustomSelect
+              ariaLabel="Filter mata kuliah"
+              variant="pill"
+              value={courseFilter}
+              onChange={onChangeCourseFilter}
+              options={[
+                { value: 'all', label: 'Semua matkul' },
+                ...courses.map((c) => ({
+                  value: c.id,
+                  label: c.short,
+                  sub: c.name,
+                  color: c.color,
+                  badge: `${c.sks} SKS`
+                }))
+              ]}
             />
-            <input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari tugas..."
-              aria-label="Cari judul atau catatan tugas"
-              className="t-input !h-9 w-[190px] !rounded-full !pl-8 !text-[13px] sm:w-[220px]"
+
+            <CustomSelect
+              ariaLabel="Filter prioritas"
+              variant="pill"
+              align="left"
+              mobileAlign="right"
+              value={priorityFilter}
+              onChange={setPriorityFilter}
+              options={[
+                { value: 'all', label: 'Prioritas' },
+                {
+                  value: 'high',
+                  label: 'Prioritas utama',
+                  icon: <Flame className="h-3.5 w-3.5" style={{ color: 'var(--urgent)' }} />
+                },
+                { value: 'normal', label: 'Normal' },
+                { value: 'low', label: 'Santai' }
+              ]}
             />
+
+            {(courseFilter !== 'all' || priorityFilter !== 'all') && (
+              <button
+                type="button"
+                onClick={() => {
+                  onChangeCourseFilter('all');
+                  setPriorityFilter('all');
+                }}
+                className="t-btn t-btn-ghost t-btn-sm !h-7 !px-2 !text-[12px]"
+              >
+                <X className="h-3 w-3" />
+                <span>Reset</span>
+              </button>
+            )}
           </div>
 
-          <SegmentedControl
-            id="task-view-mode"
-            ariaLabel="Mode tampilan tugas"
-            value={mode}
-            onChange={setMode}
-            options={[
-              { value: 'list', label: 'Daftar' },
-              { value: 'board', label: 'Papan' }
-            ]}
-          />
+          <div className="flex w-full items-center gap-2 sm:w-auto">
+            <div className="relative min-w-0 flex-1 sm:flex-initial">
+              <Search
+                className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2"
+                style={{ color: 'var(--ink-faint)' }}
+              />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari tugas..."
+                aria-label="Cari judul atau catatan tugas"
+                className="t-input !h-8.5 w-full !rounded-full !pl-8 !text-[13px] sm:w-[210px]"
+              />
+            </div>
+
+            <SegmentedControl
+              id="task-view-mode"
+              ariaLabel="Mode tampilan tugas"
+              value={mode}
+              onChange={setMode}
+              options={[
+                { value: 'list', label: 'Daftar' },
+                { value: 'board', label: 'Papan' }
+              ]}
+            />
+          </div>
         </div>
       </div>
 
@@ -276,22 +282,24 @@ export function TasksView({
                       });
                     }}
                     title="Klik kanan untuk menyematkan ke sidebar"
-                    className="hover-row group flex cursor-pointer flex-wrap items-center gap-3 px-4 py-3.5 transition-colors sm:flex-nowrap"
+                    className="hover-row group flex cursor-pointer items-start gap-3 px-3.5 py-3 transition-colors sm:items-center sm:px-4 sm:py-3.5"
                     style={{ borderColor: 'var(--rule)' }}
                   >
-                    <TaskCheckbox
-                      checked={isDone}
-                      onToggle={() => onToggleTaskDone(task.id)}
-                      label={`Ubah status selesai ${task.title}`}
-                    />
+                    <div className="pt-0.5 sm:pt-0">
+                      <TaskCheckbox
+                        checked={isDone}
+                        onToggle={() => onToggleTaskDone(task.id)}
+                        label={`Ubah status selesai ${task.title}`}
+                      />
+                    </div>
 
-                    <div className="min-w-[180px] flex-1 sm:min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5">
                         {task.pinned && (
                           <Pin className="h-3 w-3 shrink-0" style={{ color: 'var(--accent)' }} />
                         )}
                         <span
-                          className="truncate text-[14px] font-medium"
+                          className="line-clamp-2 text-[13.5px] leading-snug font-medium sm:truncate sm:text-[14px]"
                           style={{
                             textDecoration: isDone ? 'line-through' : undefined,
                             color: isDone ? 'var(--ink-muted)' : 'var(--ink)'
@@ -307,7 +315,7 @@ export function TasksView({
                       </div>
 
                       <div
-                        className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12px]"
+                        className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11.5px] sm:text-[12px]"
                         style={{ color: 'var(--ink-muted)' }}
                       >
                         <span className="inline-flex items-center gap-1.5">
@@ -337,13 +345,40 @@ export function TasksView({
                             style={{ color: 'var(--accent-ink)' }}
                           >
                             <Paperclip className="h-3 w-3" />
-                            <span className="max-w-[140px] truncate">{att.label}</span>
+                            <span className="max-w-[125px] truncate">{att.label}</span>
                           </a>
                         ))}
                       </div>
+
+                      {/* Mobile compact status + due row inside card content */}
+                      <div className="mt-2 flex flex-wrap items-center gap-2 sm:hidden">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            cycleStatus(task);
+                          }}
+                          className={`t-pill ${st.pillClass} transition-transform active:scale-95`}
+                        >
+                          {st.label}
+                        </button>
+                        <span
+                          className="num text-[11.5px] font-medium"
+                          style={{
+                            color:
+                              due.tone === 'urgent'
+                                ? 'var(--urgent)'
+                                : due.tone === 'soon'
+                                  ? 'var(--accent-ink)'
+                                  : 'var(--ink-muted)'
+                          }}
+                        >
+                          {due.text}
+                        </span>
+                      </div>
                     </div>
 
-                    <div className="ml-auto flex items-center gap-2.5 pl-8 sm:pl-0">
+                    <div className="ml-auto hidden shrink-0 items-center gap-2.5 sm:flex">
                       {!isDone && (
                         <button
                           type="button"

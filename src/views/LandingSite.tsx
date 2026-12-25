@@ -7,25 +7,21 @@ import {
   Check,
   CheckSquare,
   ChevronDown,
-  Cloud,
   Coins,
-  Database,
   FileText,
   Folder,
-  HardDrive,
   Keyboard,
-  Lock,
   LogIn,
   Mail,
   MessageSquare,
   MousePointerClick,
   Paperclip,
   Pin,
+  Play,
   Search,
   Send,
   ShieldCheck,
   Shuffle,
-  Smartphone,
   Timer,
   Users,
   WifiOff,
@@ -48,13 +44,14 @@ import { sendContactMessage, type BackendConfig } from '../lib/api';
 import { formatRp } from '../lib/format';
 import type { DiceBearAvatarConfig, DiceBearStyleId, ThemeMode, UserProfile, ViewId } from '../types';
 
-export type PublicPageId = 'beranda' | 'fitur' | 'ekosistem' | 'panduan' | 'kontak';
+export type PublicPageId = 'beranda' | 'fitur' | 'panduan' | 'kontak';
 
 interface LandingSiteProps {
   page: PublicPageId;
   onNavigatePage: (page: PublicPageId) => void;
   onEnterWorkspace: (targetView?: ViewId) => void;
-  onOpenAuth: () => void;
+  onTryDemo: (targetView?: ViewId) => void;
+  onOpenAuth: (initialTab?: 'login' | 'register') => void;
   onOpenAvatarStudio: () => void;
   profile: UserProfile;
   backendConfig?: BackendConfig | null;
@@ -72,7 +69,6 @@ interface LandingSiteProps {
 const NAV_PAGES: Array<{ id: PublicPageId; label: string }> = [
   { id: 'beranda', label: 'Beranda' },
   { id: 'fitur', label: 'Fitur' },
-  { id: 'ekosistem', label: 'Ekosistem' },
   { id: 'panduan', label: 'Panduan' },
   { id: 'kontak', label: 'Kontak' }
 ];
@@ -81,6 +77,7 @@ export function LandingSite({
   page,
   onNavigatePage,
   onEnterWorkspace,
+  onTryDemo,
   onOpenAuth,
   onOpenAvatarStudio,
   profile,
@@ -206,39 +203,39 @@ export function LandingSite({
       className="flex min-h-[100dvh] flex-col"
       style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--ink)' }}
     >
-      {/* FLOATING BORDERLESS HEADER: Pure black top with subtle scroll fade, floating center capsule pill */}
+      {/* FLOATING BORDERLESS HEADER: Smooth top fade backdrop so scrolled text never bleeds harshly behind floating pills */}
       <header
-        className="sticky top-0 z-40 pt-3.5 pb-3"
+        className="pt-safe sticky top-0 z-40 pt-3 pb-3"
         style={{
           background: isDark
-            ? 'linear-gradient(to bottom, rgba(7, 7, 8, 0.92) 15%, rgba(7, 7, 8, 0) 100%)'
-            : 'linear-gradient(to bottom, rgba(248, 250, 252, 0.92) 15%, rgba(248, 250, 252, 0) 100%)'
+            ? 'linear-gradient(to bottom, rgba(7, 7, 8, 0.96) 55%, rgba(7, 7, 8, 0.72) 82%, rgba(7, 7, 8, 0) 100%)'
+            : 'linear-gradient(to bottom, rgba(250, 249, 246, 0.96) 55%, rgba(250, 249, 246, 0.72) 82%, rgba(250, 249, 246, 0) 100%)'
         }}
       >
-        <div className="mx-auto flex w-full max-w-[1160px] items-center justify-between gap-3 px-4 sm:px-7">
+        <div className="mx-auto flex w-full max-w-[1160px] items-center justify-between gap-2 px-4 sm:gap-3 sm:px-7">
           {/* Left: Floating Kala Logo Capsule */}
           <button
             type="button"
             onClick={() => onNavigatePage('beranda')}
             aria-label="Kala - Beranda"
-            className="inline-flex h-11 shrink-0 items-center overflow-visible rounded-full border px-3.5 backdrop-blur-xl transition-transform active:scale-95"
+            className="inline-flex h-10 shrink-0 items-center overflow-visible rounded-full border px-3 backdrop-blur-xl transition-transform active:scale-95 sm:h-11 sm:px-3.5"
             style={{
-              backgroundColor: isDark ? 'rgba(14, 14, 17, 0.82)' : 'rgba(255, 255, 255, 0.86)',
+              backgroundColor: isDark ? 'rgba(14, 14, 17, 0.85)' : 'rgba(255, 255, 255, 0.88)',
               borderColor: 'var(--border)',
               boxShadow: isDark
                 ? '0 10px 30px rgba(0, 0, 0, 0.55)'
                 : '0 8px 24px rgba(15, 23, 42, 0.06)'
             }}
           >
-            <KalaLogo playIntroOnce theme={resolvedTheme} height={26} />
+            <KalaLogo playIntroOnce theme={resolvedTheme} height={24} />
           </button>
 
-          {/* Center: Floating Navigation Capsule Pill (5 Expanded Menus) */}
+          {/* Center: Floating Navigation Capsule Pill (4 Focused Product Menus) */}
           <nav
             aria-label="Menu halaman Kala"
             className="hidden items-center gap-1 rounded-full border p-1.5 backdrop-blur-xl md:flex"
             style={{
-              backgroundColor: isDark ? 'rgba(14, 14, 17, 0.84)' : 'rgba(255, 255, 255, 0.88)',
+              backgroundColor: isDark ? 'rgba(14, 14, 17, 0.86)' : 'rgba(255, 255, 255, 0.9)',
               borderColor: 'var(--border)',
               boxShadow: isDark
                 ? '0 14px 36px rgba(0, 0, 0, 0.62)'
@@ -273,11 +270,11 @@ export function LandingSite({
             })}
           </nav>
 
-          {/* Right: Floating Action Cluster (Theme + Masuk + Ruang Kerja) */}
+          {/* Right: Floating Action Cluster */}
           <div
-            className="flex shrink-0 items-center gap-1.5 rounded-full border p-1.5 backdrop-blur-xl"
+            className="flex shrink-0 items-center gap-1 rounded-full border p-1 backdrop-blur-xl sm:gap-1.5 sm:p-1.5"
             style={{
-              backgroundColor: isDark ? 'rgba(14, 14, 17, 0.84)' : 'rgba(255, 255, 255, 0.88)',
+              backgroundColor: isDark ? 'rgba(14, 14, 17, 0.86)' : 'rgba(255, 255, 255, 0.9)',
               borderColor: 'var(--border)',
               boxShadow: isDark
                 ? '0 10px 30px rgba(0, 0, 0, 0.55)'
@@ -297,47 +294,62 @@ export function LandingSite({
               align="right"
             />
 
-            <button
-              type="button"
-              onClick={onOpenAuth}
-              className="t-btn t-btn-ghost t-btn-sm !h-8 !rounded-full !px-3"
-              style={{ color: 'var(--ink)' }}
-            >
-              {profile.isLoggedIn ? (
-                <>
+            {profile.isLoggedIn ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onOpenAuth('login')}
+                  className="t-btn t-btn-ghost t-btn-sm !h-8 !rounded-full !px-2.5"
+                  style={{ color: 'var(--ink)' }}
+                >
                   <CharacterAvatar
                     dicebear={profile.dicebear || DEFAULT_DICEBEAR_CONFIG}
                     name={profile.name}
-                    size={19}
+                    size={20}
                   />
                   <span className="hidden max-w-[92px] truncate sm:inline">{profile.name}</span>
                   <ShieldCheck className="h-3.5 w-3.5" style={{ color: 'var(--ok)' }} />
-                </>
-              ) : (
-                <>
-                  <LogIn className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
-                  <span>Masuk</span>
-                </>
-              )}
-            </button>
+                </button>
 
-            <button
-              type="button"
-              onClick={() => onEnterWorkspace()}
-              className="t-btn t-btn-primary t-btn-sm !h-8 !rounded-full !px-3.5"
-            >
-              <span>Ruang Kerja</span>
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
+                <button
+                  type="button"
+                  onClick={() => onEnterWorkspace()}
+                  className="t-btn t-btn-primary t-btn-sm !h-8 !rounded-full !px-3.5"
+                >
+                  <span>Ruang Kerja</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onTryDemo()}
+                  className="t-btn t-btn-ghost t-btn-sm hidden !h-8 !rounded-full !px-3 sm:inline-flex"
+                  style={{ color: 'var(--ink-muted)' }}
+                >
+                  <span>Coba Demo</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onOpenAuth('login')}
+                  className="t-btn t-btn-primary t-btn-sm !h-8 !rounded-full !px-3.5"
+                >
+                  <LogIn className="h-3.5 w-3.5" />
+                  <span>Masuk</span>
+                </button>
+              </>
+            )}
           </div>
         </div>
 
         {/* Mobile Floating Capsule Strip */}
-        <div className="mx-auto mt-2.5 px-4 md:hidden">
+        <div className="mx-auto mt-2 px-4 md:hidden">
           <div
-            className="flex items-center justify-between gap-0.5 overflow-x-auto rounded-full border p-1 backdrop-blur-xl"
+            className="grid grid-cols-4 items-center gap-0.5 rounded-full border p-1 backdrop-blur-xl"
             style={{
-              backgroundColor: isDark ? 'rgba(14, 14, 17, 0.88)' : 'rgba(255, 255, 255, 0.9)',
+              backgroundColor: isDark ? 'rgba(14, 14, 17, 0.88)' : 'rgba(255, 255, 255, 0.92)',
               borderColor: 'var(--border)'
             }}
           >
@@ -348,7 +360,7 @@ export function LandingSite({
                   key={item.id}
                   type="button"
                   onClick={() => onNavigatePage(item.id)}
-                  className="flex-1 rounded-full px-2.5 py-1 text-center text-[11.5px] font-medium whitespace-nowrap transition-colors"
+                  className="rounded-full px-2 py-1.5 text-center text-[12px] font-medium whitespace-nowrap transition-colors"
                   style={{
                     backgroundColor: active ? 'var(--bg-subtle)' : 'transparent',
                     color: active ? 'var(--ink)' : 'var(--ink-muted)'
@@ -389,23 +401,37 @@ export function LandingSite({
                     Dirancang untuk ritme kuliah harian: catat tugas beserta link pengumpulan, susun rangkuman materi ala Notion, kelola folder mata kuliah KRS, hingga hitung cicilan patungan kelompok tanpa ribet.
                   </p>
 
-                  <div className="flex flex-wrap items-center gap-3 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => onEnterWorkspace()}
-                      className="t-btn t-btn-primary !h-11 !px-5 !text-[14.5px]"
-                    >
-                      <span>Buka Ruang Kerja</span>
-                      <ArrowRight className="h-4 w-4" />
-                    </button>
+                  <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                    {profile.isLoggedIn ? (
+                      <button
+                        type="button"
+                        onClick={() => onEnterWorkspace()}
+                        className="t-btn t-btn-primary !h-11 !px-5 !text-[14.5px]"
+                      >
+                        <span>Buka Ruang Kerja</span>
+                        <ArrowRight className="h-4 w-4" />
+                      </button>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => onOpenAuth('register')}
+                          className="t-btn t-btn-primary !h-11 !px-5 !text-[14.5px]"
+                        >
+                          <span>Mulai Gratis</span>
+                          <ArrowRight className="h-4 w-4" />
+                        </button>
 
-                    <button
-                      type="button"
-                      onClick={() => onNavigatePage('fitur')}
-                      className="t-btn t-btn-secondary !h-11 !px-5 !text-[14.5px]"
-                    >
-                      <span>Lihat Semua Fitur</span>
-                    </button>
+                        <button
+                          type="button"
+                          onClick={() => onTryDemo()}
+                          className="t-btn t-btn-secondary !h-11 !px-4 !text-[14px]"
+                        >
+                          <Play className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
+                          <span>Coba Demo</span>
+                        </button>
+                      </>
+                    )}
                   </div>
 
                   <div
@@ -968,21 +994,34 @@ export function LandingSite({
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <button
-                    type="button"
-                    onClick={onOpenAuth}
-                    className="t-btn t-btn-secondary !h-10 !px-4"
-                  >
-                    <span>Buat Akun Mahasiswa</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onEnterWorkspace()}
-                    className="t-btn t-btn-primary !h-10 !px-5"
-                  >
-                    <span>Masuk Ruang Kerja</span>
-                    <ArrowRight className="h-4 w-4" />
-                  </button>
+                  {profile.isLoggedIn ? (
+                    <button
+                      type="button"
+                      onClick={() => onEnterWorkspace()}
+                      className="t-btn t-btn-primary !h-10 !px-5"
+                    >
+                      <span>Buka Ruang Kerja</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => onTryDemo()}
+                        className="t-btn t-btn-secondary !h-10 !px-4"
+                      >
+                        <span>Coba Mode Demo</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => onOpenAuth('register')}
+                        className="t-btn t-btn-primary !h-10 !px-5"
+                      >
+                        <span>Daftar Akun</span>
+                        <ArrowRight className="h-4 w-4" />
+                      </button>
+                    </>
+                  )}
                 </div>
               </section>
             </motion.div>
@@ -1011,8 +1050,12 @@ export function LandingSite({
                   </h1>
                 </div>
 
-                <button type="button" onClick={() => onEnterWorkspace()} className="t-btn t-btn-primary">
-                  <span>Coba di Ruang Kerja</span>
+                <button
+                  type="button"
+                  onClick={() => (profile.isLoggedIn ? onEnterWorkspace() : onTryDemo())}
+                  className="t-btn t-btn-primary"
+                >
+                  <span>{profile.isLoggedIn ? 'Buka Ruang Kerja' : 'Coba Mode Demo'}</span>
                   <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
@@ -1212,17 +1255,23 @@ export function LandingSite({
                         <span>Mendukung Pembayaran Bertahap / Cicilan</span>
                       </span>
                       <div
-                        className="rounded-xl border p-4 font-mono-code text-[12.5px] leading-relaxed"
+                        className="rounded-xl border p-4 text-[13px] leading-relaxed"
                         style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border)' }}
                       >
-                        <div>*Rekap Patungan: Cetak &amp; Jilid Laporan*</div>
-                        <div>Terkumpul: Rp52.500 / Rp60.000 (kurang Rp7.500)</div>
-                        <div className="mt-2">[x] Adi - Rp15.000 (Lunas)</div>
-                        <div style={{ color: 'var(--warn)' }}>
-                          [~] Bima - Cicil Rp7.500 / Rp15.000 (kurang Rp7.500)
+                        <div className="font-semibold">Patungan: Cetak &amp; Jilid Laporan</div>
+                        <div className="text-[12px]" style={{ color: 'var(--ink-muted)' }}>
+                          Terkumpul: Rp52.500 dari Rp60.000 (kurang Rp7.500)
                         </div>
-                        <div>[x] Citra - Rp15.000 (Lunas)</div>
-                        <div>[x] Dimas - Rp15.000 (Lunas)</div>
+                        <div className="mt-2.5 text-[12px] font-semibold">Sudah lunas:</div>
+                        <div>• Adi - Rp15.000</div>
+                        <div>• Citra - Rp15.000</div>
+                        <div>• Dimas - Rp15.000</div>
+                        <div className="mt-2 text-[12px] font-semibold" style={{ color: 'var(--warn)' }}>
+                          Cicilan:
+                        </div>
+                        <div style={{ color: 'var(--warn)' }}>
+                          • Bima - Rp7.500 (kurang Rp7.500)
+                        </div>
                       </div>
                     </div>
                   )}
@@ -1231,14 +1280,14 @@ export function LandingSite({
                     className="mt-6 flex items-center justify-between border-t pt-4 text-[12.5px]"
                     style={{ borderColor: 'var(--rule)', color: 'var(--ink-muted)' }}
                   >
-                    <span> Seluruh komponen pilihan tanggal, jam, dan dropdown sudah dikustomisasi penuh.</span>
+                    <span>Seluruh pilihan tanggal, jam, dan menu disesuaikan nyaman untuk HP &amp; laptop.</span>
                     <button
                       type="button"
-                      onClick={() => onEnterWorkspace()}
+                      onClick={() => (profile.isLoggedIn ? onEnterWorkspace() : onOpenAuth('login'))}
                       className="font-semibold hover:underline"
                       style={{ color: 'var(--accent-ink)' }}
                     >
-                      Buka aplikasi penuh →
+                      {profile.isLoggedIn ? 'Buka aplikasi →' : 'Masuk untuk mulai →'}
                     </button>
                   </div>
                 </div>
@@ -1246,93 +1295,7 @@ export function LandingSite({
             </motion.div>
           )}
 
-          {/* ==================== PAGE 3: EKOSISTEM & CLOUD ==================== */}
-          {page === 'ekosistem' && (
-            <motion.div
-              key="page-ekosistem"
-              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
-              transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
-              className="space-y-10"
-            >
-              <div className="max-w-[680px]">
-                <span
-                  className="text-[12px] font-semibold tracking-wide uppercase"
-                  style={{ color: 'var(--accent)' }}
-                >
-                  Arsitektur &amp; Keamanan Data
-                </span>
-                <h1 className="font-serif-editorial mt-1 text-[34px] leading-tight sm:text-[44px]">
-                  Cepat di perangkat lokal, siap tersambung ke jaringan Cloudflare.
-                </h1>
-                <p className="mt-2 text-[14.5px] leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
-                  Kala dirancang dengan pendekatan <strong>Hybrid Local-First + Cloud Edge</strong>: setiap klik terasa instan 0ms tanpa menunggu jaringan, sekaligus siap disinkronkan ke cloud agar data tugas dan lampiranmu tetap aman meski ganti laptop atau HP.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {[
-                  {
-                    icon: <Cloud className="h-4.5 w-4.5" />,
-                    badge: 'Hosting & Edge',
-                    title: 'Cloudflare Workers & Pages',
-                    desc: 'Tayang langsung dari server edge terdekat (Jakarta & Singapura) dengan SSL otomatis dan bandwidth tak terbatas.'
-                  },
-                  {
-                    icon: <Database className="h-4.5 w-4.5" />,
-                    badge: 'Database Hybrid',
-                    title: 'Cache Lokal + Cloudflare D1',
-                    desc: 'Respons instan di browser dengan sinkronisasi database SQLite serverless D1 (anti auto-pause saat libur semester).'
-                  },
-                  {
-                    icon: <HardDrive className="h-4.5 w-4.5" />,
-                    badge: 'Penyimpanan File',
-                    title: 'Cloudflare R2 Storage',
-                    desc: 'Simpan PDF tugas, slide presentasi, dan gambar catatan hingga 10 GB gratis tanpa biaya bandwidth unduhan.'
-                  },
-                  {
-                    icon: <Lock className="h-4.5 w-4.5" />,
-                    badge: 'Autentikasi Modern',
-                    title: 'Better Auth & SSO Kampus',
-                    desc: 'Mendukung sesi login aman berbasis email kampus, Google OAuth, serta perlindungan anti-bot Cloudflare Turnstile.'
-                  },
-                  {
-                    icon: <Smartphone className="h-4.5 w-4.5" />,
-                    badge: 'Aplikasi Native-Feel',
-                    title: 'Progressive Web App (PWA)',
-                    desc: 'Pasang langsung ke layar utama Android, iOS, Windows, atau macOS dengan dukungan Web Push Notification.'
-                  },
-                  {
-                    icon: <ShieldCheck className="h-4.5 w-4.5" />,
-                    badge: 'Portabilitas Penuh',
-                    title: 'Ekspor JSON & Markdown',
-                    desc: 'Datamu 100% milikmu: unduh cadangan penuh .json kapan saja atau ekspor catatan kuliah menjadi file .md.'
-                  }
-                ].map((card) => (
-                  <div key={card.title} className="t-sheet flex flex-col justify-between p-5">
-                    <div>
-                      <div className="flex items-center justify-between gap-2">
-                        <span
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-xl"
-                          style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent-ink)' }}
-                        >
-                          {card.icon}
-                        </span>
-                        <span className="t-pill t-pill-neutral">{card.badge}</span>
-                      </div>
-                      <h2 className="mt-4 text-[16px] font-semibold">{card.title}</h2>
-                      <p className="mt-1.5 text-[13px] leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
-                        {card.desc}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </motion.div>
-          )}
-
-          {/* ==================== PAGE 4: PANDUAN ==================== */}
+          {/* ==================== PAGE 3: PANDUAN ==================== */}
           {page === 'panduan' && (
             <motion.div
               key="page-panduan"
@@ -1691,11 +1654,12 @@ export function LandingSite({
               <p className="max-w-[290px] text-[12.5px] leading-relaxed">
                 Ruang kerja mahasiswa untuk mengelola tenggat tugas, catatan kuliah berbasis blok, jadwal KRS, dan cicilan patungan kelompok.
               </p>
-              <div className="inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-[11.5px]"
+              <div
+                className="inline-flex items-center gap-2 rounded-full border px-2.5 py-1 text-[11.5px]"
                 style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border)' }}
               >
                 <span className="h-2 w-2 rounded-full" style={{ backgroundColor: 'var(--ok)' }} />
-                <span style={{ color: 'var(--ink)' }}>PWA Aktif · Siap Cloudflare Edge</span>
+                <span style={{ color: 'var(--ink)' }}>Siap dipasang di HP &amp; Laptop</span>
               </div>
             </div>
 
@@ -1753,8 +1717,13 @@ export function LandingSite({
               </div>
               <ul className="space-y-2 text-[12.5px]">
                 <li>
-                  <button type="button" onClick={onOpenAuth} className="hover:underline">
+                  <button type="button" onClick={() => onOpenAuth('login')} className="hover:underline">
                     {profile.isLoggedIn ? 'Profil Akun' : 'Masuk / Daftar'}
+                  </button>
+                </li>
+                <li>
+                  <button type="button" onClick={() => onTryDemo()} className="hover:underline">
+                    Coba Mode Demo
                   </button>
                 </li>
                 <li>
@@ -1773,11 +1742,6 @@ export function LandingSite({
                     <ArrowUpRight className="h-3 w-3" />
                   </a>
                 </li>
-                <li>
-                  <a href="/sitemap.xml" target="_blank" rel="noopener noreferrer" className="hover:underline">
-                    Sitemap SEO
-                  </a>
-                </li>
               </ul>
             </div>
           </div>
@@ -1787,7 +1751,7 @@ export function LandingSite({
             style={{ borderColor: 'var(--rule)' }}
           >
             <span>© {new Date().getFullYear()} Kala - Ruang Kerja Mahasiswa.</span>
-            <span>Dibangun cepat dengan React, TypeScript, Tailwind CSS &amp; DiceBear.</span>
+            <span>Untuk kegiatan perkuliahan, catatan, dan kolaborasi kelompok.</span>
           </div>
         </div>
       </footer>

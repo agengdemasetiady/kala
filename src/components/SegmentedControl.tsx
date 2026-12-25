@@ -12,6 +12,7 @@ interface SegmentedControlProps<T extends string> {
   value: T;
   onChange: (next: T) => void;
   ariaLabel: string;
+  fullWidth?: boolean;
 }
 
 export function SegmentedControl<T extends string>({
@@ -19,7 +20,8 @@ export function SegmentedControl<T extends string>({
   options,
   value,
   onChange,
-  ariaLabel
+  ariaLabel,
+  fullWidth = false
 }: SegmentedControlProps<T>) {
   const reduceMotion = useReducedMotion();
 
@@ -27,7 +29,9 @@ export function SegmentedControl<T extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className="inline-flex items-center gap-0.5 rounded-full border p-1"
+      className={`no-scrollbar max-w-full items-center gap-0.5 overflow-x-auto rounded-full border p-1 ${
+        fullWidth ? 'flex w-full' : 'inline-flex'
+      }`}
       style={{
         backgroundColor: 'var(--bg-sidebar)',
         borderColor: 'var(--border)'
@@ -42,7 +46,9 @@ export function SegmentedControl<T extends string>({
             role="tab"
             aria-selected={active}
             onClick={() => onChange(opt.value)}
-            className="relative inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-[13px] font-medium transition-colors duration-150"
+            className={`relative inline-flex h-7 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium whitespace-nowrap transition-colors duration-150 ${
+              fullWidth ? 'flex-1' : ''
+            }`}
             style={{
               color: active ? 'var(--ink)' : 'var(--ink-muted)'
             }}

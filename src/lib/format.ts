@@ -210,24 +210,43 @@ export function buildWhatsAppRecap(p: PatunganItem): string {
   const collected = p.members.reduce((sum, m) => sum + getMemberPaidAmount(m), 0);
   const remaining = Math.max(0, total - collected);
 
-  const lines = [
-    `*Rekap Patungan: ${p.title}*`,
-    `Bendahara: ${p.holder}`,
-    p.paymentMethod ? `Transfer: ${p.paymentMethod}` : '',
-    `Terkumpul: ${formatRp(collected)} / ${formatRp(total)}${remaining > 0 ? ` (kurang ${formatRp(remaining)})` : ' (LUNAS)'}`,
-    '',
-    ...p.members.map((m) => {
-      const paidAmt = getMemberPaidAmount(m);
-      const rem = Math.max(0, m.share - paidAmt);
-      if (rem === 0) {
-        return `[x] ${m.name} - ${formatRp(m.share)} (Lunas)`;
-      }
-      if (paidAmt > 0) {
-        return `[~] ${m.name} - Cicil ${formatRp(paidAmt)} / ${formatRp(m.share)} (kurang ${formatRp(rem)})`;
-      }
-      return `[ ] ${m.name} - ${formatRp(m.share)} (Belum)`;
-    })
-  ].filter((line, idx, arr) => !(line === '' && arr[idx - 1] === ''));
+  const lunasList = p.members.filter((m) => Math.max(0, m.share - getMemberPaidAmount(m)) === 0);
+  const cicilList = p.members.filter((m) => {
+    const paid = getMemberPaidAmount(m);
+    return paid > 0 && paid < m.share;
+  });
+  const belumList = p.members.filter((m) => getMemberPaidAmount(m) === 0 && m.share > 0);
+
+  const lines: string[] = [
+    `*Patungan: ${p.title}*`,
+    `Bendahara: ${p.holder}${p.paymentMethod ? ` (${p.paymentMethod})` : ''}`,
+    `Terkumpul: ${formatRp(collected)} dari ${formatRp(total)}${
+      remaining > 0 ? ` (kurang ${formatRp(remaining)})` : ' - Lunas semua'
+    }`
+  ];
+
+  if (lunasList.length > 0) {
+    lines.push('', '*Sudah lunas:*');
+    lunasList.forEach((m) => {
+      lines.push(`• ${m.name} - ${formatRp(m.share)}`);
+    });
+  }
+
+  if (cicilList.length > 0) {
+    lines.push('', '*Cicilan:*');
+    cicilList.forEach((m) => {
+      const paid = getMemberPaidAmount(m);
+      const rem = Math.max(0, m.share - paid);
+      lines.push(`• ${m.name} - ${formatRp(paid)} (kurang ${formatRp(rem)})`);
+    });
+  }
+
+  if (belumList.length > 0) {
+    lines.push('', '*Belum bayar:*');
+    belumList.forEach((m) => {
+      lines.push(`• ${m.name} - ${formatRp(m.share)}`);
+    });
+  }
 
   return lines.join('\n');
 }

@@ -19,6 +19,7 @@ interface CustomSelectProps<T extends string = string> {
   placeholder?: string;
   variant?: 'field' | 'pill';
   align?: 'left' | 'right';
+  mobileAlign?: 'left' | 'right';
   className?: string;
 }
 
@@ -30,6 +31,7 @@ export function CustomSelect<T extends string = string>({
   placeholder = 'Pilih...',
   variant = 'field',
   align = 'left',
+  mobileAlign,
   className = ''
 }: CustomSelectProps<T>) {
   const [open, setOpen] = useState(false);
@@ -141,9 +143,15 @@ export function CustomSelect<T extends string = string>({
               boxShadow: 'var(--shadow-sheet)',
               transformOrigin: align === 'right' ? 'top right' : 'top left'
             }}
-            className={`absolute z-50 mt-1.5 max-h-[260px] min-w-[210px] w-max max-w-[300px] overflow-y-auto rounded-[13px] border p-1.5 ${
-              align === 'right' ? 'right-0' : 'left-0'
-            }`}
+            className={
+              variant === 'field'
+                ? 'absolute inset-x-0 z-50 mt-1.5 max-h-[250px] w-full overflow-y-auto rounded-[13px] border p-1.5'
+                : `absolute z-50 mt-1.5 max-h-[260px] min-w-[190px] w-max max-w-[min(290px,calc(100vw-2rem))] overflow-y-auto rounded-[13px] border p-1.5 ${
+                    (mobileAlign ?? align) === 'right' ? 'right-0' : 'left-0'
+                  } ${
+                    align === 'right' ? 'sm:right-0 sm:left-auto' : 'sm:left-0 sm:right-auto'
+                  }`
+            }
           >
             {options.map((opt, idx) => {
               const isSelected = opt.value === value;

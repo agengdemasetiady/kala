@@ -9,7 +9,7 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'pwa-192.svg', 'pwa-512.svg'],
+      includeAssets: ['favicon.svg', 'pwa-192.svg', 'pwa-512.svg', 'push-sw.js'],
       manifest: {
         name: 'Kala - Ruang Kerja Mahasiswa',
         short_name: 'Kala',
@@ -36,7 +36,8 @@ export default defineConfig({
         ]
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}']
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        importScripts: ['push-sw.js']
       }
     })
   ],

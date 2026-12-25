@@ -238,9 +238,9 @@ export function NotesView({
   };
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
+    <div className="space-y-4 sm:space-y-6">
+      {/* Desktop Header (Mobile gets compact horizontal page switcher right above editor) */}
+      <header className="hidden flex-col justify-between gap-3 sm:items-end lg:flex lg:flex-row">
         <div>
           <h1 className="text-[24px] font-semibold tracking-[-0.02em]">Catatan &amp; Rencana Kuliah</h1>
           <p className="mt-1 text-[13.5px]" style={{ color: 'var(--ink-muted)' }}>
@@ -261,9 +261,47 @@ export function NotesView({
         </button>
       </header>
 
+      {/* Mobile Compact Note Page Switcher Rail (so editor opens right above the fold!) */}
+      <div className="flex items-center gap-2 lg:hidden">
+        <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5">
+          {filteredNotes.map((n) => {
+            const c = getCourse(n.courseId);
+            const isSelected = activeNote?.id === n.id;
+            return (
+              <button
+                key={n.id}
+                type="button"
+                onClick={() => onSelectNote(n.id)}
+                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-medium transition-colors"
+                style={{
+                  backgroundColor: isSelected ? 'var(--bg-surface)' : 'var(--bg-sidebar)',
+                  borderColor: isSelected ? 'var(--accent)' : 'var(--border)',
+                  color: isSelected ? 'var(--ink)' : 'var(--ink-muted)'
+                }}
+              >
+                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: c.color }} />
+                <span className="max-w-[155px] truncate">{n.title || 'Tanpa judul'}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            const id = onCreateNote(courseFilter !== 'all' ? courseFilter : undefined);
+            onSelectNote(id);
+          }}
+          className="t-btn t-btn-primary t-btn-sm shrink-0 !h-8 !px-3"
+        >
+          <Plus className="h-3.5 w-3.5" />
+          <span>Baru</span>
+        </button>
+      </div>
+
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
-        {/* Left Pages Sidebar */}
-        <aside className="space-y-3 lg:col-span-4">
+        {/* Left Pages Sidebar (Desktop) */}
+        <aside className="hidden space-y-3 lg:col-span-4 lg:block">
           <div className="flex gap-2">
             <div className="relative flex-1">
               <Search
@@ -388,7 +426,7 @@ export function NotesView({
 
         {/* Right Notion Document Sheet */}
         {activeNote && (
-          <section className="t-sheet p-5 sm:p-8 lg:col-span-8">
+          <section className="t-sheet p-4 sm:p-8 lg:col-span-8">
             {/* Document Top Meta Bar */}
             <div
               className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b pb-4"
@@ -569,7 +607,7 @@ export function NotesView({
                         </div>
                       ) : block.type === 'code' ? (
                         <div
-                          className="rounded-xl border p-3.5"
+                          className="overflow-x-auto rounded-xl border p-3"
                           style={{
                             backgroundColor: 'var(--bg-sidebar)',
                             borderColor: 'var(--border)'
@@ -583,7 +621,7 @@ export function NotesView({
                             inputRef={(el) => {
                               blockRefs.current[block.id] = el;
                             }}
-                            className="font-mono-code text-[13px] leading-relaxed"
+                            className="font-mono-code min-w-[260px] text-[12.5px] leading-relaxed sm:text-[13px]"
                           />
                         </div>
                       ) : block.type === 'formula' ? (

@@ -1,8 +1,13 @@
-import { useRef, useState } from 'react';
-import { Bell, Download, RotateCcw, Upload } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Bell, CheckCircle2, Download, RotateCcw, Smartphone, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import { ResponsiveSheet } from './ResponsiveSheet';
 import { SegmentedControl } from './SegmentedControl';
+import {
+  ensureNotificationPermission,
+  getNotificationSupportStatus,
+  sendNativeDeviceNotification
+} from '../lib/notifications';
 import type { NotifPrefs, WorkspaceState } from '../types';
 
 interface SettingsModalProps {
@@ -27,19 +32,38 @@ export function SettingsModal({
   onResetSeed
 }: SettingsModalProps) {
   const [tab, setTab] = useState<'notif' | 'data'>('notif');
+  const [permStatus, setPermStatus] = useState<string>(() => getNotificationSupportStatus());
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const requestBrowserPermission = async () => {
-    if (!('Notification' in window)) {
-      toast.error('Browser ini belum mendukung Web Notification API');
+  useEffect(() => {
+    if (open) {
+      setPermStatus(getNotificationSupportStatus());
+    }
+  }, [open]);
+
+  const requestDevicePushPermission = async () => {
+    if (getNotificationSupportStatus() === 'unsupported') {
+      toast.error('Perangkat/browser belum mendukung Push Notification', {
+        id: 'kala-perm-status',
+        description: 'Di iPhone, pasang Kala ke Layar Utama (Add to Home Screen) terlebih dahulu.'
+      });
       return;
     }
-    const perm = await Notification.requestPermission();
-    if (perm === 'granted') {
-      toast.success('Izin notifikasi browser aktif');
+
+    const granted = await ensureNotificationPermission();
+    setPermStatus(getNotificationSupportStatus());
+
+    if (granted) {
+      await sendNativeDeviceNotification({
+        title: 'Notifikasi Kala Aktif!',
+        body: 'Pengingat tenggat tugas H-1 dan 2 jam sebelum batas kumpul siap dikirim ke HP/perangkatmu.',
+        tag: 'kala-push-enabled'
+      });
+      toast.success('Notifikasi perangkat aktif', { id: 'kala-perm-status' });
     } else {
       toast('Izin notifikasi belum diberikan', {
-        description: 'Aktifkan melalui pengaturan izin situs di browser.'
+        id: 'kala-perm-status',
+        description: 'Aktifkan izin Notifikasi melalui ikon gembok/pengaturan situs di browser.'
       });
     }
   };
@@ -52,7 +76,7 @@ export function SettingsModal({
     a.download = `kala-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    toast.success('File cadangan JSON berhasil diunduh');
+    toast.success('File cadangan JSON berhasil diunduh', { id: 'kala-backup' });
   };
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -73,19 +97,20 @@ export function SettingsModal({
       open={open}
       onClose={onClose}
       title="Pengaturan Kala"
-      subtitle="Atur pengingat tenggat otomatis dan pencadangan data lokal."
+      subtitle="Atur pengingat tenggat ke HP dan pencadangan data ruang kerja."
       desktopVariant="modal"
       modalSize="sm"
       centeredHeader
     >
-      <div className="mb-3.5 flex justify-center">
+      <div className="mb-3.5">
         <SegmentedControl
           id="settings-tabs"
           ariaLabel="Kategori pengaturan"
+          fullWidth
           value={tab}
           onChange={setTab}
           options={[
-            { value: 'notif', label: 'Pengingat' },
+            { value: 'notif', label: 'Notifikasi HP' },
             { value: 'data', label: 'Cadangan Data' }
           ]}
         />
@@ -93,6 +118,52 @@ export function SettingsModal({
 
       {tab === 'notif' ? (
         <div className="space-y-3.5">
+          {/* Device Notification Status Card */}
+          <div
+            className="flex items-center justify-between gap-3 rounded-xl border p-3"
+            style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-canvas)' }}
+          >
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span
+                className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg"
+                style={{
+                  backgroundColor: permStatus === 'granted' ? 'var(--ok-soft)' : 'var(--accent-soft)',
+                  color: permStatus === 'granted' ? 'var(--ok)' : 'var(--accent-ink)'
+                }}
+              >
+                {permStatus === 'granted' ? (
+                  <CheckCircle2 className="h-4 w-4" />
+                ) : (
+                  <Smartphone className="h-4 w-4" />
+                )}
+              </span>
+              <div className="min-w-0">
+                <div className="text-[12.5px] font-semibold">
+                  {permStatus === 'granted'
+                    ? 'Push Notifikasi Perangkat Aktif'
+                    : 'Notifikasi ke Layar HP / Laptop'}
+                </div>
+                <div className="truncate text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                  {permStatus === 'granted'
+                    ? 'Siap mengirim pengingat deadline tugas'
+                    : permStatus === 'denied'
+                      ? 'Diblokir di browser - ubah di izin situs'
+                      : 'Izinkan agar muncul di bar notifikasi HP'}
+                </div>
+              </div>
+            </div>
+
+            {permStatus !== 'granted' && (
+              <button
+                type="button"
+                onClick={requestDevicePushPermission}
+                className="t-btn t-btn-primary t-btn-sm shrink-0 !h-7.5 !px-3 !text-[12px]"
+              >
+                Aktifkan
+              </button>
+            )}
+          </div>
+
           <div
             className="divide-y rounded-xl border px-3.5"
             style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-canvas)' }}
@@ -100,8 +171,8 @@ export function SettingsModal({
             {[
               {
                 key: 'h24' as const,
-                title: 'Pengingat H-1 (24 jam)',
-                desc: 'Sehari sebelum batas pengumpulan.'
+                title: 'Pengingat H-1 (Besok deadline)',
+                desc: 'Notifikasi sehari sebelum batas kumpul.'
               },
               {
                 key: 'h2' as const,
@@ -110,8 +181,8 @@ export function SettingsModal({
               },
               {
                 key: 'morning' as const,
-                title: 'Rekap pagi pukul 07:00',
-                desc: 'Ringkasan jadwal kuliah hari ini.'
+                title: 'Rekap pagi kuliah',
+                desc: 'Ringkasan kelas & tenggat hari ini.'
               },
               {
                 key: 'sound' as const,
@@ -154,24 +225,17 @@ export function SettingsModal({
             })}
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-2 pt-0.5">
-            <button
-              type="button"
-              onClick={requestBrowserPermission}
-              className="t-btn t-btn-secondary t-btn-sm"
-            >
-              Izin Browser
-            </button>
-            <button type="button" onClick={onTestPush} className="t-btn t-btn-accent t-btn-sm">
+          <div className="flex justify-center pt-0.5">
+            <button type="button" onClick={onTestPush} className="t-btn t-btn-accent t-btn-sm w-full">
               <Bell className="h-3.5 w-3.5" />
-              <span>Kirim Uji Notifikasi</span>
+              <span>Kirim Uji Notifikasi Tenggat ke Perangkat</span>
             </button>
           </div>
         </div>
       ) : (
         <div className="space-y-3.5 text-center">
           <p className="text-[12.5px] leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
-            Seluruh tugas, mata kuliah, catatan, dan patungan tersimpan instan di browser perangkatmu.
+            Unduh salinan data ruang kerjamu dalam format JSON atau pulihkan dari cadangan sebelumnya.
           </p>
 
           <div className="flex flex-wrap items-center justify-center gap-2">
@@ -203,7 +267,7 @@ export function SettingsModal({
           >
             <div className="text-[13px] font-medium">Reset ke data contoh Semester 1</div>
             <p className="mt-0.5 text-[11.5px]" style={{ color: 'var(--ink-muted)' }}>
-              Kembalikan tugas, catatan, dan patungan demo awal.
+              Kembalikan tugas, catatan, dan patungan contoh awal.
             </p>
             <button
               type="button"

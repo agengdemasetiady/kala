@@ -115,13 +115,13 @@ export function ResponsiveSheet({
                 <span className="h-1.5 w-10 rounded-full" style={{ backgroundColor: 'var(--control)' }} />
               </div>
               <div
-                className="flex items-start justify-between gap-3 border-b px-5 pt-2 pb-3.5"
+                className="flex items-start justify-between gap-3 border-b px-4 pt-2 pb-3 sm:px-5"
                 style={{ borderColor: 'var(--rule)' }}
               >
-                <div className="min-w-0">
-                  <h2 className="text-[17px] font-semibold tracking-[-0.015em]">{title}</h2>
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-[16.5px] font-semibold tracking-[-0.015em]">{title}</h2>
                   {subtitle && (
-                    <p className="mt-0.5 text-[13px]" style={{ color: 'var(--ink-muted)' }}>
+                    <p className="mt-0.5 text-[12.5px] leading-snug" style={{ color: 'var(--ink-muted)' }}>
                       {subtitle}
                     </p>
                   )}
@@ -130,20 +130,20 @@ export function ResponsiveSheet({
                   type="button"
                   onClick={onClose}
                   aria-label="Tutup panel"
-                  className="t-btn t-btn-ghost t-btn-sm -mr-1 h-8 w-8 !p-0"
+                  className="t-btn t-btn-ghost t-btn-sm shrink-0 !h-8 !w-8 !p-0"
                 >
                   <X className="h-4 w-4" />
                 </button>
               </div>
               <div
-                className="flex-1 overflow-y-auto px-5 py-4"
+                className="flex-1 overflow-y-auto px-4 py-4 sm:px-5"
                 style={{ overscrollBehavior: 'contain' }}
               >
                 {children}
               </div>
               {footer && (
                 <div
-                  className="border-t px-5 py-3.5"
+                  className="border-t px-4 py-3 sm:px-5"
                   style={{ borderColor: 'var(--rule)', backgroundColor: 'var(--bg-surface)' }}
                 >
                   {footer}

@@ -7,13 +7,13 @@ export function createSeedState(): WorkspaceState {
 
   return {
     profile: {
-      name: 'Ravi Chen',
+      name: 'Mahasiswa',
       semester: 'Semester 1',
-      major: 'Mahasiswa Informatika',
+      major: 'Informatika - Semester 1',
       dicebear: {
         ...DEFAULT_DICEBEAR_CONFIG,
         style: 'adventurer',
-        seed: 'Ravi Chen',
+        seed: 'KalaMahasiswa',
         backgroundColor: 'e3f2ee',
         shape: 'circle'
       }

@@ -1,27 +1,106 @@
 # Kala - Ruang Kerja Mahasiswa
 
-**Kala** adalah aplikasi web produktivitas mahasiswa (*Progressive Web App*) dengan logo buku 3D interaktif, kustomisasi avatar karakter *real-time* berbasis DiceBear, pengingat tenggat & lampiran tugas, catatan kuliah berbasis blok ala Notion, jadwal kelas & kalender bulanan, patungan kelompok dengan rekap WhatsApp, serta pod fokus mengambang (*floating Pomodoro*).
+**Kala** adalah aplikasi ruang kerja mahasiswa (*Progressive Web App*) untuk mengatur tenggat tugas beserta lampiran file, menyusun catatan kuliah berbasis blok ala Notion, mengelola jadwal KRS & kalender bulanan, hingga mencatat cicilan patungan kelompok lengkap dengan rekap WhatsApp yang rapi.
+
+Live Web App: **https://kala.agengdemasetiady.workers.dev**
+
+---
 
 ## Fitur Utama
 
-- **Ringkasan Beranda (*Warm Editorial*)**: Sapaan kontekstual dengan 1 fakta paling mendesak hari ini, *inline quick-capture* (`"Laporan Algo besok 23:59 !penting"`), buku besar 4 metrik inti, strip interaktif 7 hari *Pekan ini*, dan pratinjau pengingat terjadwal.
-- **Tugas & Lampiran**: Tampilan **Daftar** bebas kartu bertumpuk + **Papan Kanban** yang mendukung *drag-and-drop*, sub-tugas (*checklist*), banyak tautan lampiran (Google Drive, Docs, GitHub, LMS), dan panel detail responsif (*slide-over* di desktop, *bottom sheet* yang bisa ditarik jari di ponsel).
-- **Catatan Blok ala Notion**: Mendukung blok Paragraf, Judul, Subjudul, Checklist, Sorotan Penting, Kode Program, Rumus, dan Garis Pembatas. Ketik `/` di awal baris untuk memilih blok, `Enter` untuk blok baru, serta ekspor langsung ke `.md` (Markdown).
-- **Kalender & Jadwal Kuliah**: Mode **Kalender Bulan** dan **Jadwal Kuliah Mingguan** (Senin–Sabtu) lengkap dengan form tambah/hapus sesi kelas sesuai KRS.
-- **Patungan Kelompok**: Pembagian **Bagi Rata Otomatis** atau **Nominal Berbeda per Orang**, salin cepat rekening/e-wallet bendahara, *toggle* status Lunas/Belum, dan 1-klik **Salin Rekap WhatsApp**.
-- **Command Palette Instan (`Ctrl+K` / `⌘K`)**: Navigasi 0ms tanpa jeda animasi, cari apa saja, buat tugas cepat, atau ganti tema Kertas Terang / Meja Malam (*Dark Mode*).
-- **PWA & Offline-First**: Tersimpan otomatis di `localStorage` (`0ms` delay), mendukung ekspor/impor file `.json`, Web Notification API, dan siap di-*install* ke layar utama ponsel atau desktop.
+- **Beranda Interaktif**: Sapaan dinamis, *quick-capture* tugas berbahasa alami (`"Laporan Algo besok 23:59 !penting"`), ringkasan metrik semester, karusel mata kuliah KRS, dan agenda 7 hari *Pekan ini*.
+- **Tugas, Lampiran File, & Pod Fokus 25m**: Mode **Daftar** dan **Papan Kanban** (*drag-and-drop*), sub-tugas (*checklist*), tautan eksternal (Google Drive, Docs, GitHub, LMS), unggah file lampiran (PDF, gambar, dokumen), serta *floating Pomodoro timer* yang bisa digeser bebas.
+- **Catatan Kuliah Berbasis Blok**: Ketik `/` di baris baru untuk membuat Judul, Subjudul, Checklist, Sorotan Penting, Kode Program, Rumus, atau Garis Pembatas, lengkap dengan ekspor langsung ke `.md` (Markdown).
+- **Kalender & Jadwal Kuliah (KRS)**: Tampilan bulanan bergaya native di ponsel (indikator titik warna mata kuliah + agenda harian) dan sel penuh di desktop, ditambah mode **Jadwal Kuliah Mingguan**.
+- **Patungan Kelompok & Cicilan Bertahap**: Hitung bagi rata atau nominal berbeda tiap anggota, catat pembayaran sebagian (*cicil 50%*), salin info rekening/QRIS 1-klik, dan salin rekap WhatsApp bersih tanpa tanda kurung kotak.
+- **Navigasi Mobile Bergaya iOS & Desktop Resizable Sidebar**: Dock bawah mengambang transparan (*floating translucent capsule*) di ponsel, serta sidebar desktop ala Gemini yang bisa dilipat/ditarik halus beserta klik kanan **Sematkan**.
+- **Notifikasi Tenggat ke Perangkat**: Pengingat otomatis H-1 (*besok deadline*), 2 jam sebelum batas kumpul, dan rekap pagi melalui Service Worker Notification API.
+- **Akun & Mode Demo**: Sesi akun tersinkronisasi lintas perangkat, dilengkapi **Mode Demo** sementara tanpa menyimpan data permanen bagi pengunjung yang ingin mencoba terlebih dahulu.
 
-## Cara Menjalankan
+---
+
+## Struktur Kode Proyek
+
+```text
+kala/
+├── migrations/
+│   └── 0001_init.sql               # Skema database SQLite (Cloudflare D1)
+├── public/
+│   ├── favicon.svg                 # Ikon buku 3D Kala
+│   ├── pwa-192.svg / pwa-512.svg   # Ikon manifest Progressive Web App
+│   ├── push-sw.js                  # Service Worker handler untuk Push & Notification Click
+│   ├── _headers                    # Security headers aset statis
+│   └── robots.txt / sitemap.xml    # Konfigurasi perayap mesin pencari
+├── src/
+│   ├── components/
+│   │   ├── kala/KalaLogo.tsx       # Komponen animasi logo buku 3D Kala
+│   │   ├── AuthModal.tsx           # Modal Masuk, Daftar Akun, & Mode Demo
+│   │   ├── CommandPalette.tsx      # Pencarian & perintah kilat (Ctrl+K)
+│   │   ├── CustomDateTimePicker.tsx# Pemilih tanggal & jam kustom
+│   │   ├── CustomSelect.tsx        # Dropdown kustom responsif
+│   │   ├── FocusTimer.tsx          # Pod timer fokus 25 menit yang bisa digeser
+│   │   ├── MobileNav.tsx           # Top bar kaca & floating bottom dock ala iOS
+│   │   ├── ResponsiveSheet.tsx     # Bottom sheet sentuh (HP) & slide-over/modal (PC)
+│   │   ├── Sidebar.tsx             # Sidebar desktop resizable + folder mata kuliah KRS
+│   │   ├── TaskInspector.tsx       # Panel detail tugas, sub-tugas, & upload file
+│   │   └── UserProfileCard.tsx     # Studio kustomisasi avatar karakter (DiceBear)
+│   ├── data/
+│   │   └── seed.ts                 # Data contoh Semester 1 untuk Mode Demo
+│   ├── hooks/
+│   │   ├── useTheme.ts             # Tema gelap/terang & aksen warna
+│   │   └── useWorkspaceStore.ts    # State ruang kerja & manajemen CRUD
+│   ├── lib/
+│   │   ├── api.ts                  # Client HTTP ke endpoint Worker (/api/*)
+│   │   ├── dicebear.ts             # Generator & preset avatar DiceBear
+│   │   ├── format.ts               # Parser bahasa alami, tanggal ID, & rekap WA
+│   │   └── notifications.ts        # Mesin pengingat tenggat & Service Worker push
+│   ├── views/
+│   │   ├── LandingSite.tsx         # Halaman depan publik (Beranda, Fitur, Panduan, Kontak)
+│   │   ├── HomeView.tsx            # Dashboard ringkasan ruang kerja
+│   │   ├── TasksView.tsx           # Daftar tugas & papan Kanban
+│   │   ├── NotesView.tsx           # Editor catatan blok ala Notion
+│   │   ├── CalendarView.tsx        # Kalender bulanan & jadwal KRS mingguan
+│   │   └── PatunganView.tsx        # Manajemen patungan & cicilan anggota
+│   ├── App.tsx                     # Routing utama, sinkronisasi sesi, & pintasan global
+│   └── index.css                   # Design tokens & baseline mobile-native CSS
+├── worker/
+│   ├── index.ts                    # Hono API router (/api/auth, /api/workspace, /api/files, /api/contact)
+│   ├── auth.ts                     # Konfigurasi Better Auth + Drizzle D1 adapter
+│   ├── crypto.ts                   # Web Crypto PBKDF2-SHA256 & Cloudflare Turnstile siteverify
+│   ├── schema.ts                   # Skema tabel Drizzle ORM
+│   └── env.ts                      # Tipe binding Cloudflare Worker (D1, R2, Assets, Secrets)
+├── vite.config.ts                  # Konfigurasi build Vite & PWA Workbox
+└── wrangler.jsonc                  # Konfigurasi deployment Cloudflare Workers
+```
+
+---
+
+## Arsitektur Teknis
+
+- **Frontend**: React 19, TypeScript, Tailwind CSS v4, Motion, Lucide Icons, Sonner, DiceBear, `vite-plugin-pwa`.
+- **Backend Edge**: Cloudflare Workers + Hono (`/api/*` satu origin dengan SPA statis).
+- **Autentikasi & Proteksi Bot**: Better Auth (`PBKDF2-HMAC-SHA256` Web Crypto) + Cloudflare Turnstile.
+- **Database & File Storage**: Cloudflare D1 (`SQLite`) untuk akun, sesi, snapshot ruang kerja, dan pesan masukan; Cloudflare R2 untuk penyimpanan file lampiran tugas.
+
+---
+
+## Menjalankan Secara Lokal
 
 ```bash
 npm install
 npm run dev
 ```
 
-Untuk membuat versi produksi siap *deploy* (Vercel / Netlify / Cloudflare Pages):
+Pemeriksaan tipe & *build* produksi:
 
 ```bash
+npm run typecheck:worker
 npm run build
-npm run preview
+npm run build:worker
+```
+
+Deploy ke Cloudflare Workers:
+
+```bash
+npx wrangler deploy
 ```

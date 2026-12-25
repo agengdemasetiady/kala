@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { GripHorizontal, Pause, Play, RotateCcw, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { sendNativeDeviceNotification } from '../lib/notifications';
 import { playSubtleChime } from '../lib/sound';
 import type { TaskItem } from '../types';
 
@@ -48,7 +49,7 @@ export function FloatingFocusPod({
         boxShadow: 'var(--shadow-sheet)',
         touchAction: 'none'
       }}
-      className="fixed right-5 bottom-20 z-40 w-[264px] cursor-grab rounded-2xl border p-3.5 active:cursor-grabbing lg:bottom-6"
+      className="fixed right-4 bottom-24 z-40 w-[264px] cursor-grab rounded-2xl border p-3.5 active:cursor-grabbing lg:right-5 lg:bottom-6"
     >
       <div className="flex items-center justify-between gap-2">
         <span
@@ -164,15 +165,12 @@ export function useFocusSession(soundEnabled: boolean) {
             prev.mode === 'focus'
               ? 'Ambil jeda 5 menit sebelum lanjut tugas berikutnya.'
               : 'Siap kembali fokus mengerjakan tugas.';
-          toast.success(msgTitle, { description: msgDesc });
-
-          if ('Notification' in window && Notification.permission === 'granted') {
-            try {
-              new Notification(msgTitle, { body: msgDesc });
-            } catch {
-              // ignore
-            }
-          }
+          toast.success(msgTitle, { id: 'kala-focus-done', description: msgDesc });
+          void sendNativeDeviceNotification({
+            title: msgTitle,
+            body: msgDesc,
+            tag: 'kala-focus-done'
+          });
           return {
             ...prev,
             running: false,

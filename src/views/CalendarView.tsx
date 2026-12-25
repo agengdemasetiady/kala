@@ -132,17 +132,17 @@ export function CalendarView({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       {/* Header */}
       <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-        <div>
+        <div className="hidden lg:block">
           <h1 className="text-[24px] font-semibold tracking-[-0.02em]">Kalender &amp; Jadwal Kuliah</h1>
           <p className="mt-1 text-[13.5px]" style={{ color: 'var(--ink-muted)' }}>
             Pantau batas pengumpulan tugas bulanan sekaligus jadwal kelas rutin mingguan.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex w-full items-center justify-between gap-2 sm:w-auto sm:justify-end">
           <SegmentedControl
             id="calendar-mode"
             ariaLabel="Mode kalender"
@@ -158,39 +158,42 @@ export function CalendarView({
             <button
               type="button"
               onClick={() => onOpenNewTaskOnDate(selectedIso)}
-              className="t-btn t-btn-primary"
+              className="t-btn t-btn-primary t-btn-sm shrink-0"
             >
               <Plus className="h-4 w-4" />
-              <span>Tugas di tanggal ini</span>
+              <span className="hidden sm:inline">Tugas di tanggal ini</span>
+              <span className="sm:hidden">Tugas</span>
             </button>
           ) : (
             <button
               type="button"
               onClick={() => setAddClassOpen(true)}
-              className="t-btn t-btn-primary"
+              className="t-btn t-btn-primary t-btn-sm shrink-0"
             >
               <Plus className="h-4 w-4" />
-              <span>Tambah kelas</span>
+              <span>Kelas</span>
             </button>
           )}
         </div>
       </header>
 
       {calMode === 'month' ? (
-        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-          {/* Monthly Grid */}
-          <div className="t-sheet p-4 sm:p-5 lg:col-span-8">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-[16px] font-semibold">{getMonthTitleId(year, month0)}</h2>
+        <div className="grid grid-cols-1 items-start gap-4 sm:gap-6 lg:grid-cols-12">
+          {/* Monthly Grid: iOS-style tactile dot grid on mobile, spacious task-label cells on sm+ */}
+          <div className="t-sheet p-3.5 sm:p-5 lg:col-span-8">
+            <div className="mb-3 flex items-center justify-between sm:mb-4">
+              <h2 className="text-[16px] font-semibold tracking-[-0.01em]">
+                {getMonthTitleId(year, month0)}
+              </h2>
               <div className="flex items-center gap-1.5">
-                <button type="button" onClick={goToday} className="t-btn t-btn-secondary t-btn-sm">
+                <button type="button" onClick={goToday} className="t-btn t-btn-secondary t-btn-sm !h-7.5 !px-2.5 !text-[12px]">
                   Hari ini
                 </button>
                 <button
                   type="button"
                   onClick={prevMonth}
                   aria-label="Bulan sebelumnya"
-                  className="t-btn t-btn-secondary t-btn-sm !w-8 !p-0"
+                  className="t-btn t-btn-secondary t-btn-sm !h-7.5 !w-7.5 !p-0"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
@@ -198,14 +201,14 @@ export function CalendarView({
                   type="button"
                   onClick={nextMonth}
                   aria-label="Bulan berikutnya"
-                  className="t-btn t-btn-secondary t-btn-sm !w-8 !p-0"
+                  className="t-btn t-btn-secondary t-btn-sm !h-7.5 !w-7.5 !p-0"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
               </div>
             </div>
 
-            <div className="mb-1.5 grid grid-cols-7 gap-1.5">
+            <div className="mb-1 grid grid-cols-7 gap-1 sm:mb-1.5 sm:gap-1.5">
               {['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map((d) => (
                 <div
                   key={d}
@@ -217,7 +220,7 @@ export function CalendarView({
               ))}
             </div>
 
-            <div className="grid grid-cols-7 gap-1.5">
+            <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
               {cells.map((cell) => {
                 const cellTasks = tasks.filter((t) => t.dueDate === cell.iso);
                 const cellDayIdx = getDayIndexMon0(cell.iso);
@@ -230,26 +233,68 @@ export function CalendarView({
                     key={cell.iso}
                     type="button"
                     onClick={() => setSelectedIso(cell.iso)}
-                    className="hover-border flex min-h-[68px] flex-col items-start gap-1 rounded-[10px] border p-1.5 text-left transition-colors sm:min-h-[86px] sm:p-2"
+                    className="hover-border flex h-[48px] flex-col items-center justify-center gap-1 rounded-[12px] border p-1 text-center transition-all active:scale-95 sm:h-auto sm:min-h-[86px] sm:items-start sm:justify-start sm:rounded-[10px] sm:p-2 sm:text-left"
                     style={{
-                      backgroundColor: isToday
+                      backgroundColor: isSelected
                         ? 'var(--accent-soft)'
-                        : cell.isOther
-                          ? 'var(--bg-canvas)'
-                          : 'var(--bg-surface)',
-                      borderColor: isSelected
-                        ? 'var(--primary)'
                         : isToday
-                          ? 'var(--accent)'
+                          ? 'var(--bg-subtle)'
+                          : cell.isOther
+                            ? 'var(--bg-canvas)'
+                            : 'var(--bg-surface)',
+                      borderColor: isSelected
+                        ? 'var(--accent)'
+                        : isToday
+                          ? 'var(--control)'
                           : 'var(--border)',
-                      boxShadow: isSelected ? 'inset 0 0 0 1px var(--primary)' : undefined,
-                      opacity: cell.isOther ? 0.55 : 1
+                      opacity: cell.isOther && !isSelected ? 0.48 : 1
                     }}
                   >
-                    <div className="flex w-full items-center justify-between">
+                    {/* Mobile Date Number + Indicator Dots */}
+                    <span
+                      className="num inline-flex h-6 w-6 items-center justify-center rounded-full text-[13.5px] font-semibold sm:hidden"
+                      style={{
+                        backgroundColor: isSelected
+                          ? 'var(--accent)'
+                          : isToday
+                            ? 'var(--primary)'
+                            : 'transparent',
+                        color: isSelected
+                          ? '#FFFFFF'
+                          : isToday
+                            ? 'var(--primary-ink)'
+                            : 'var(--ink)'
+                      }}
+                    >
+                      {cell.dayNum}
+                    </span>
+
+                    <div className="flex h-1.5 items-center justify-center gap-1 sm:hidden">
+                      {cellTasks.slice(0, 3).map((t) => {
+                        const c = getCourse(t.courseId);
+                        return (
+                          <span
+                            key={t.id}
+                            className="h-1.5 w-1.5 rounded-full"
+                            style={{
+                              backgroundColor: t.status === 'done' ? 'var(--ink-faint)' : c.color
+                            }}
+                          />
+                        );
+                      })}
+                      {cellTasks.length === 0 && hasClasses && (
+                        <span
+                          className="h-1 w-2 rounded-full"
+                          style={{ backgroundColor: 'var(--control)' }}
+                        />
+                      )}
+                    </div>
+
+                    {/* Desktop/Tablet Date Header + Full Task Pills */}
+                    <div className="hidden w-full items-center justify-between sm:flex">
                       <span
                         className="num text-[12.5px] font-semibold"
-                        style={{ color: isToday ? 'var(--accent-ink)' : 'var(--ink)' }}
+                        style={{ color: isToday || isSelected ? 'var(--accent-ink)' : 'var(--ink)' }}
                       >
                         {cell.dayNum}
                       </span>
@@ -268,7 +313,7 @@ export function CalendarView({
                       return (
                         <span
                           key={t.id}
-                          className="w-full truncate rounded px-1.5 py-0.5 text-[10.5px] leading-tight font-medium"
+                          className="hidden w-full truncate rounded px-1.5 py-0.5 text-[10.5px] leading-tight font-medium sm:block"
                           style={{
                             backgroundColor: done ? 'var(--bg-subtle)' : 'var(--accent-soft)',
                             color: done ? 'var(--ink-muted)' : 'var(--accent-ink)',
@@ -282,7 +327,7 @@ export function CalendarView({
                     })}
 
                     {cellTasks.length > 2 && (
-                      <span className="num text-[10px]" style={{ color: 'var(--ink-muted)' }}>
+                      <span className="num hidden text-[10px] sm:block" style={{ color: 'var(--ink-muted)' }}>
                         +{cellTasks.length - 2} lagi
                       </span>
                     )}
@@ -292,10 +337,20 @@ export function CalendarView({
             </div>
           </div>
 
-          {/* Right Selected Date Inspector */}
-          <aside className="t-sheet p-5 lg:col-span-4">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-[15px] font-semibold">{formatFullDateId(selectedIso)}</h2>
+          {/* Right / Bottom Selected Date Inspector */}
+          <aside className="t-sheet p-4 sm:p-5 lg:col-span-4">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <h2 className="text-[14.5px] font-semibold sm:text-[15px]">
+                {formatFullDateId(selectedIso)}
+              </h2>
+              <button
+                type="button"
+                onClick={() => onOpenNewTaskOnDate(selectedIso)}
+                className="t-btn t-btn-secondary t-btn-sm !h-7 !px-2.5 !text-[12px]"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Tugas</span>
+              </button>
             </div>
 
             {selectedTasks.length === 0 && selectedClasses.length === 0 ? (

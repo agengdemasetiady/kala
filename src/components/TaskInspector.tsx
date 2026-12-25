@@ -399,8 +399,8 @@ export function TaskInspector({
           </div>
         </div>
 
-        {/* Custom Styled Date Picker, Time Picker & Priority Menu */}
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        {/* Custom Styled Date Picker, Time Picker & Priority Menu (2-col Date+Time on mobile, full-width Priority below; 3-col on desktop) */}
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3">
           <div>
             <span className="mb-1.5 block text-[13px] font-medium">Tanggal tenggat</span>
             <CustomDatePicker
@@ -419,11 +419,10 @@ export function TaskInspector({
             />
           </div>
 
-          <div>
+          <div className="col-span-2 sm:col-span-1">
             <span className="mb-1.5 block text-[13px] font-medium">Prioritas</span>
             <CustomSelect
               ariaLabel="Pilih tingkat prioritas"
-              align="right"
               value={priority}
               onChange={setPriority}
               options={[
@@ -649,7 +648,7 @@ export function TaskInspector({
           >
             <span className="text-[11.5px]" style={{ color: 'var(--ink-muted)' }}>
               Atau unggah file langsung (maks{' '}
-              {backendConfig?.storageDriver === 'r2' ? '15 MB via R2' : '1,5 MB via D1'})
+              {backendConfig?.storageDriver === 'r2' ? '15 MB' : '1,5 MB'})
             </span>
             <input
               ref={fileInputRef}
