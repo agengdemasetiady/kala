@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react';
+import { MotionConfig } from 'motion/react';
 import { Bell, Compass, FolderPlus, LogIn, Settings } from 'lucide-react';
 import { Toaster, toast } from 'sonner';
 import { AuthModal, type AuthModalTab } from './components/AuthModal';
@@ -51,39 +51,6 @@ type SurfaceMode = 'landing' | 'portal' | 'workspace';
 
 const TAB_ENTERED_SESSION_KEY = 'kala_tab_entered_v1';
 const PUBLIC_PAGES: PublicPageId[] = ['beranda', 'fitur', 'panduan', 'kontak'];
-const VIEW_ORDER: ViewId[] = ['home', 'tasks', 'notes', 'calendar', 'patungan'];
-
-const VIEW_SWAP_VARIANTS = {
-  enter: (dir: number) => ({
-    opacity: 0,
-    x: dir * 24,
-    y: 6,
-    scale: 0.988,
-    filter: 'blur(4px)'
-  }),
-  center: {
-    opacity: 1,
-    x: 0,
-    y: 0,
-    scale: 1,
-    filter: 'blur(0px)',
-    transition: {
-      duration: 0.38,
-      ease: [0.22, 1, 0.36, 1] as const
-    }
-  },
-  exit: (dir: number) => ({
-    opacity: 0,
-    x: dir * -20,
-    y: -2,
-    scale: 0.988,
-    filter: 'blur(3px)',
-    transition: {
-      duration: 0.24,
-      ease: [0.32, 0, 0.67, 0] as const
-    }
-  })
-};
 
 const PAGE_SEO_TITLES: Record<PublicPageId, string> = {
   beranda: 'Kala - Ruang Kerja Mahasiswa',
@@ -155,7 +122,6 @@ function useIsMobileViewport(): boolean {
 export function App() {
   const store = useWorkspaceStore();
   const isMobileViewport = useIsMobileViewport();
-  const reduceMotion = useReducedMotion();
   const {
     mode: themeMode,
     lightPreset,
@@ -179,7 +145,6 @@ export function App() {
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [activeView, setActiveView] = useState<ViewId>('home');
-  const [navDir, setNavDir] = useState<1 | -1>(1);
   const [courseFilter, setCourseFilter] = useState<string>('all');
   const [activeNoteId, setActiveNoteId] = useState<string | null>(
     store.state.notes[0]?.id || null
@@ -188,10 +153,10 @@ export function App() {
   const navigateView = useCallback(
     (next: ViewId) => {
       if (next === activeView) return;
-      const fromIdx = VIEW_ORDER.indexOf(activeView);
-      const toIdx = VIEW_ORDER.indexOf(next);
-      setNavDir(toIdx >= fromIdx ? 1 : -1);
       setActiveView(next);
+      if (typeof window !== 'undefined' && window.scrollY > 40) {
+        window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      }
     },
     [activeView]
   );
@@ -673,64 +638,41 @@ export function App() {
         mobileOffset={{ top: 10, left: 12, right: 12 }}
       />
 
-      <AnimatePresence mode="wait" initial={false}>
       {surfaceMode === 'portal' && store.state.profile.isLoggedIn ? (
-        <motion.div
-          key="surface-portal"
-          initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.986, filter: 'blur(4px)' }}
-          animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
-          exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 1.012, filter: 'blur(4px)' }}
-          transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
-        >
-          <WelcomeBackPortal
-            profile={store.state.profile}
-            resolvedTheme={resolvedTheme}
-            pendingTaskCount={store.metrics.pendingTasks.length}
-            urgentTaskCount={store.metrics.urgentSoon.length}
-            todayClassCount={todayClassesCount}
-            onEnterWorkspace={enterWorkspaceAuthenticated}
-            onOpenAvatarStudio={() => setAvatarStudioOpen(true)}
-            onOpenLandingInfo={() => navigatePublicPage('beranda')}
-            onSignOut={handleSignOut}
-          />
-        </motion.div>
+        <WelcomeBackPortal
+          profile={store.state.profile}
+          resolvedTheme={resolvedTheme}
+          pendingTaskCount={store.metrics.pendingTasks.length}
+          urgentTaskCount={store.metrics.urgentSoon.length}
+          todayClassCount={todayClassesCount}
+          onEnterWorkspace={enterWorkspaceAuthenticated}
+          onOpenAvatarStudio={() => setAvatarStudioOpen(true)}
+          onOpenLandingInfo={() => navigatePublicPage('beranda')}
+          onSignOut={handleSignOut}
+        />
       ) : surfaceMode === 'landing' ? (
-        <motion.div
-          key="surface-landing"
-          initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 8, filter: 'blur(3px)' }}
-          animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-          exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.99, filter: 'blur(3px)' }}
-          transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
-        >
-          <LandingSite
-            page={publicPage}
-            onNavigatePage={navigatePublicPage}
-            onEnterWorkspace={enterWorkspaceAuthenticated}
-            onTryDemo={enterDemoWorkspace}
-            onOpenAuth={openAuthModal}
-            onOpenAvatarStudio={() => setAvatarStudioOpen(true)}
-            profile={store.state.profile}
-            backendConfig={backendConfig}
-            themeMode={themeMode}
-            resolvedTheme={resolvedTheme}
-            lightPreset={lightPreset}
-            darkPreset={darkPreset}
-            accentPreset={accentPreset}
-            onChangeThemeMode={setThemeMode}
-            onChangeLightPreset={setLightPreset}
-            onChangeDarkPreset={setDarkPreset}
-            onChangeAccentPreset={setAccentPreset}
-          />
-        </motion.div>
+        <LandingSite
+          page={publicPage}
+          onNavigatePage={navigatePublicPage}
+          onEnterWorkspace={enterWorkspaceAuthenticated}
+          onTryDemo={enterDemoWorkspace}
+          onOpenAuth={openAuthModal}
+          onOpenAvatarStudio={() => setAvatarStudioOpen(true)}
+          profile={store.state.profile}
+          backendConfig={backendConfig}
+          themeMode={themeMode}
+          resolvedTheme={resolvedTheme}
+          lightPreset={lightPreset}
+          darkPreset={darkPreset}
+          accentPreset={accentPreset}
+          onChangeThemeMode={setThemeMode}
+          onChangeLightPreset={setLightPreset}
+          onChangeDarkPreset={setDarkPreset}
+          onChangeAccentPreset={setAccentPreset}
+        />
       ) : (
-        <motion.div
-          key="surface-workspace"
-          initial={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.99, filter: 'blur(4px)' }}
-          animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
-          exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.99, filter: 'blur(3px)' }}
-          transition={{ duration: 0.36, ease: [0.22, 1, 0.36, 1] }}
-          className="min-h-[100dvh] lg:flex"
-        >
+        /* IMPORTANT: Never wrap workspace root in transform/filter so position:fixed MobileBottomNav always floats on viewport! */
+        <div className="min-h-[100dvh] lg:flex">
           <Sidebar
             collapsed={sidebarCollapsed}
             onSetCollapsed={setSidebarCollapsed}
@@ -881,18 +823,8 @@ export function App() {
                   </div>
                 </div>
 
-                {/* Silky 380ms Direction-Aware Cross-Glide + Soft Optical Blur Choreography */}
-                <div className="relative">
-                  <AnimatePresence mode="popLayout" initial={false} custom={navDir}>
-                    <motion.div
-                      key={activeView}
-                      custom={navDir}
-                      variants={reduceMotion ? undefined : VIEW_SWAP_VARIANTS}
-                      initial={reduceMotion ? { opacity: 0 } : 'enter'}
-                      animate={reduceMotion ? { opacity: 1 } : 'center'}
-                      exit={reduceMotion ? { opacity: 0 } : 'exit'}
-                      className="w-full"
-                    >
+                {/* Lightweight 60fps GPU-compositor Top-to-Bottom View Reveal (Zero overlap, zero blur lag) */}
+                <div key={activeView} className="kala-view-enter w-full">
                     {activeView === 'home' && (
                       <HomeView
                         todayIso={store.todayIso}
@@ -994,8 +926,6 @@ export function App() {
                         onDeletePatungan={store.deletePatungan}
                       />
                     )}
-                  </motion.div>
-                </AnimatePresence>
                 </div>
               </div>
             </main>
@@ -1008,9 +938,8 @@ export function App() {
               resolvedTheme={resolvedTheme}
             />
           </div>
-        </motion.div>
+        </div>
       )}
-      </AnimatePresence>
 
       {surfaceMode === 'workspace' && (
         <FloatingFocusPod

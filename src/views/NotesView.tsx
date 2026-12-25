@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowDown,
   ArrowUp,
@@ -131,7 +130,6 @@ export function NotesView({
   getCourse,
   onOpenCourseManager
 }: NotesViewProps) {
-  const reduceMotion = useReducedMotion();
   const [search, setSearch] = useState('');
   const [courseFilter, setCourseFilter] = useState('all');
   const [slashBlockId, setSlashBlockId] = useState<string | null>(null);
@@ -443,26 +441,13 @@ export function NotesView({
           </div>
         </aside>
 
-        {/* Right Notion Document Sheet with Silky Page-Switch Choreography */}
+        {/* Right Notion Document Sheet with Lightweight Top-to-Bottom CSS Reveal */}
         {activeNote ? (
-          <div className="relative lg:col-span-8">
-            <AnimatePresence mode="popLayout" initial={false}>
-              <motion.section
-                key={activeNote.id}
-                initial={
-                  reduceMotion
-                    ? { opacity: 0 }
-                    : { opacity: 0, y: 12, scale: 0.99, filter: 'blur(3px)' }
-                }
-                animate={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
-                exit={
-                  reduceMotion
-                    ? { opacity: 0 }
-                    : { opacity: 0, y: -8, scale: 0.99, filter: 'blur(2px)' }
-                }
-                transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
-                className="t-sheet w-full p-4 sm:p-7"
-              >
+          <div className="lg:col-span-8">
+            <section
+              key={activeNote.id}
+              className="t-sheet kala-view-enter w-full p-4 sm:p-7"
+            >
                 {/* Document Top Meta Bar */}
                 <div
                   className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b pb-3.5"
@@ -816,8 +801,7 @@ export function NotesView({
                 </button>
               ))}
             </div>
-              </motion.section>
-            </AnimatePresence>
+            </section>
           </div>
         ) : (
           <section className="t-sheet flex flex-col items-center justify-center px-6 py-14 text-center lg:col-span-8">

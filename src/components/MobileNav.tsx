@@ -1,4 +1,4 @@
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { motion, useReducedMotion } from 'motion/react';
 import { LogIn, Search, Settings } from 'lucide-react';
 import { AnimatedNavIcon } from './AnimatedNavIcon';
 import { CharacterAvatar } from './CharacterAvatar';
@@ -54,7 +54,6 @@ export function MobileTopBar({
   onOpenAuth,
   onBrandClick
 }: Omit<MobileNavProps, 'pendingTaskCount' | 'unpaidPeopleCount'>) {
-  const reduceMotion = useReducedMotion();
   const isSquareAvatar = profile.dicebear?.shape === 'square';
 
   return (
@@ -81,32 +80,26 @@ export function MobileTopBar({
             <KalaLogo variant="navbar" theme={resolvedTheme} height={19} />
           </button>
 
-          <AnimatePresence mode="popLayout" initial={false}>
-            {activeView !== 'home' && (
-              <motion.div
-                key={activeView}
-                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6, filter: 'blur(2px)' }}
-                animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }}
-                exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -5, filter: 'blur(2px)' }}
-                transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-                className="flex shrink-0 translate-y-[2.5px] items-center gap-1.5"
+          {activeView !== 'home' && (
+            <div
+              key={activeView}
+              className="kala-crumb-enter flex shrink-0 translate-y-[2.5px] items-center gap-1.5"
+            >
+              <span
+                aria-hidden="true"
+                className="text-[13px] leading-none font-medium select-none"
+                style={{ color: 'var(--control)' }}
               >
-                <span
-                  aria-hidden="true"
-                  className="text-[13px] leading-none font-medium select-none"
-                  style={{ color: 'var(--control)' }}
-                >
-                  /
-                </span>
-                <span
-                  className="text-[13.5px] leading-none font-semibold tracking-[-0.015em] whitespace-nowrap"
-                  style={{ color: 'var(--ink)' }}
-                >
-                  {VIEW_TITLES[activeView]}
-                </span>
-              </motion.div>
-            )}
-          </AnimatePresence>
+                /
+              </span>
+              <span
+                className="text-[13.5px] leading-none font-semibold tracking-[-0.015em] whitespace-nowrap"
+                style={{ color: 'var(--ink)' }}
+              >
+                {VIEW_TITLES[activeView]}
+              </span>
+            </div>
+          )}
         </div>
 
         {/* Right: Compact 4-item Action Cluster (Search, Theme, Settings, Profile/Masuk) */}
@@ -218,9 +211,9 @@ export function MobileBottomNav({
 
       <nav
         aria-label="Navigasi utama ponsel"
-        className="relative mx-auto max-w-[396px] px-3"
+        className="relative mx-auto max-w-[392px] px-3.5"
         style={{
-          paddingBottom: 'max(0.35rem, calc(env(safe-area-inset-bottom, 0px) + 0.2rem))'
+          paddingBottom: 'max(0.65rem, calc(env(safe-area-inset-bottom, 0px) + 0.45rem))'
         }}
       >
         <div
