@@ -1,4 +1,4 @@
-import { motion, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { LogIn, Search, Settings } from 'lucide-react';
 import { AnimatedNavIcon } from './AnimatedNavIcon';
 import { CharacterAvatar } from './CharacterAvatar';
@@ -54,6 +54,7 @@ export function MobileTopBar({
   onOpenAuth,
   onBrandClick
 }: Omit<MobileNavProps, 'pendingTaskCount' | 'unpaidPeopleCount'>) {
+  const reduceMotion = useReducedMotion();
   const isSquareAvatar = profile.dicebear?.shape === 'square';
 
   return (
@@ -65,42 +66,56 @@ export function MobileTopBar({
         borderColor: 'var(--border)'
       }}
     >
-      <div className="flex h-[52px] items-center justify-between gap-3 px-4">
-        {/* Left: Deterministic-width Brand or Subview Title */}
-        <div className="flex min-w-0 items-center gap-2.5">
-          {activeView === 'home' ? (
-            <button
-              type="button"
-              onClick={onBrandClick}
-              aria-label="Kala"
-              className="inline-flex shrink-0 items-center transition-transform active:scale-95"
-            >
-              <KalaLogo variant="navbar" theme={resolvedTheme} height={22} />
-            </button>
-          ) : (
-            <div className="flex min-w-0 items-center gap-2">
-              <button
-                type="button"
-                onClick={() => onNavigate('home')}
-                aria-label="Kembali ke Beranda"
-                className="inline-flex shrink-0 items-center transition-transform active:scale-95"
+      <div className="flex h-[50px] items-center justify-between gap-2 px-4">
+        {/* Left: Consistent Kala Logo + Optically Centered Uncut Subview Label */}
+        <div className="flex min-w-0 items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => {
+              if (activeView === 'home') onBrandClick();
+              else onNavigate('home');
+            }}
+            aria-label={activeView === 'home' ? 'Kala' : 'Kembali ke Beranda Kala'}
+            className="inline-flex shrink-0 items-center transition-transform active:scale-95"
+          >
+            <KalaLogo variant="navbar" theme={resolvedTheme} height={19} />
+          </button>
+
+          <AnimatePresence mode="wait" initial={false}>
+            {activeView !== 'home' && (
+              <motion.div
+                key={activeView}
+                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, x: -4 }}
+                animate={{ opacity: 1, x: 0 }}
+                exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: 3 }}
+                transition={{ duration: 0.14, ease: [0.23, 1, 0.32, 1] }}
+                className="flex shrink-0 items-center gap-1.5"
               >
-                <KalaLogo variant="navbar" iconOnly theme={resolvedTheme} height={22} />
-              </button>
-              <span className="truncate text-[16px] font-semibold tracking-[-0.015em]">
-                {VIEW_TITLES[activeView]}
-              </span>
-            </div>
-          )}
+                <span
+                  aria-hidden="true"
+                  className="text-[13px] leading-none font-medium select-none"
+                  style={{ color: 'var(--control)' }}
+                >
+                  /
+                </span>
+                <span
+                  className="translate-y-[0.5px] text-[13.5px] leading-none font-semibold tracking-[-0.015em] whitespace-nowrap"
+                  style={{ color: 'var(--ink)' }}
+                >
+                  {VIEW_TITLES[activeView]}
+                </span>
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
 
-        {/* Right: Uncluttered 4-item Action Cluster (Search, Theme, Settings, Profile/Masuk) */}
-        <div className="flex shrink-0 items-center gap-1.5">
+        {/* Right: Compact 4-item Action Cluster (Search, Theme, Settings, Profile/Masuk) */}
+        <div className="flex shrink-0 items-center gap-0.5">
           <button
             type="button"
             onClick={onOpenPalette}
             aria-label="Cari tugas atau perintah"
-            className="t-btn t-btn-ghost t-btn-sm !h-8.5 !w-8.5 !p-0"
+            className="t-btn t-btn-ghost t-btn-sm !h-8 !w-8 !p-0"
           >
             <Search className="h-4 w-4" />
           </button>
@@ -122,7 +137,7 @@ export function MobileTopBar({
             type="button"
             onClick={onOpenSettings}
             aria-label="Pengaturan"
-            className="t-btn t-btn-ghost t-btn-sm !h-8.5 !w-8.5 !p-0"
+            className="t-btn t-btn-ghost t-btn-sm !h-8 !w-8 !p-0"
           >
             <Settings className="h-4 w-4" />
           </button>
@@ -132,14 +147,14 @@ export function MobileTopBar({
               type="button"
               onClick={onOpenAuth}
               aria-label="Profil akun"
-              className={`ml-0.5 inline-flex aspect-square shrink-0 items-center justify-center transition-transform active:scale-95 ${
+              className={`ml-1 inline-flex aspect-square shrink-0 items-center justify-center transition-transform active:scale-95 ${
                 isSquareAvatar ? 'rounded-[8px]' : 'rounded-full'
               }`}
             >
               <CharacterAvatar
                 dicebear={profile.dicebear}
                 name={profile.name}
-                size={30}
+                size={29}
                 className="ring-1 ring-[var(--border)]"
               />
             </button>
@@ -148,9 +163,9 @@ export function MobileTopBar({
               type="button"
               onClick={onOpenAuth}
               aria-label="Masuk akun"
-              className="t-btn t-btn-primary t-btn-sm ml-0.5 !h-8 !px-3 !text-[12px]"
+              className="t-btn t-btn-primary t-btn-sm ml-1 !h-7.5 !px-2.5 !text-[11.5px]"
             >
-              <LogIn className="h-3.5 w-3.5" />
+              <LogIn className="h-3 w-3" />
               <span>Masuk</span>
             </button>
           )}

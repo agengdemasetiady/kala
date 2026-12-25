@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
+  AlertCircle,
   Calendar as CalendarIcon,
   ChevronLeft,
   ChevronRight,
@@ -41,6 +43,7 @@ interface CalendarViewProps {
   onOpenNewTaskOnDate: (isoDate: string) => void;
   onAddClassSession: (session: Omit<ClassSession, 'id'>) => void;
   onDeleteClassSession: (id: string) => void;
+  onOpenCourseManager?: () => void;
 }
 
 function buildMonthGrid(year: number, month0: number) {
@@ -90,8 +93,10 @@ export function CalendarView({
   onOpenTask,
   onOpenNewTaskOnDate,
   onAddClassSession,
-  onDeleteClassSession
+  onDeleteClassSession,
+  onOpenCourseManager
 }: CalendarViewProps) {
+  const reduceMotion = useReducedMotion();
   const initDate = new Date(`${todayIso}T00:00:00`);
   const [calMode, setCalMode] = useState<CalendarMode>('month');
   const [year, setYear] = useState(initDate.getFullYear());
@@ -106,6 +111,7 @@ export function CalendarView({
   const [endTime, setEndTime] = useState('09:40');
   const [room, setRoom] = useState('Gedung A - R.101');
   const [sessionType, setSessionType] = useState<ClassSession['type']>('Kuliah');
+  const [roomError, setRoomError] = useState('');
 
   const tomorrowIso = useMemo(() => addDaysIso(todayIso, 1), [todayIso]);
 
@@ -184,14 +190,19 @@ export function CalendarView({
 
   const submitClass = (e: React.FormEvent) => {
     e.preventDefault();
+    if (!room.trim()) {
+      setRoomError('Isi nama gedung atau ruangan kuliah terlebih dahulu.');
+      return;
+    }
     onAddClassSession({
       day,
       courseId: courses.some((c) => c.id === courseId) ? courseId : courses[0]?.id || 'umum',
       startTime,
       endTime,
-      room: room.trim() || 'Ruang Kuliah',
+      room: room.trim(),
       type: sessionType
     });
+    setRoomError('');
     setAddClassOpen(false);
   };
 
@@ -245,6 +256,14 @@ export function CalendarView({
         </div>
       </header>
 
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.div
+          key={calMode}
+          initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+          transition={{ duration: 0.15, ease: [0.23, 1, 0.32, 1] }}
+        >
       {/* ==================== MODE 1: HARI (DAY & TOMORROW TIMELINE) ==================== */}
       {calMode === 'day' && (
         <div className="space-y-4">
@@ -1079,6 +1098,8 @@ export function CalendarView({
           })}
         </div>
       )}
+        </motion.div>
+      </AnimatePresence>
 
       {/* Add Class Session Sheet */}
       <ResponsiveSheet
@@ -1102,7 +1123,7 @@ export function CalendarView({
           </div>
         }
       >
-        <form id="add-class-form" onSubmit={submitClass} className="space-y-4">
+        <form id="add-class-form" noValidate onSubmit={submitClass} className="space-y-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <span className="mb-1 block text-[13px] font-medium">Hari kuliah</span>
@@ -1133,7 +1154,20 @@ export function CalendarView({
           </div>
 
           <div>
-            <span className="mb-1 block text-[13px] font-medium">Mata kuliah</span>
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <span className="text-[12.5px] font-medium">Mata kuliah</span>
+              {onOpenCourseManager && (
+                <button
+                  type="button"
+                  onClick={onOpenCourseManager}
+                  className="inline-flex items-center gap-0.5 text-[11.5px] font-semibold hover:underline"
+                  style={{ color: 'var(--accent-ink)' }}
+                >
+                  <Plus className="h-3 w-3" />
+                  <span>Matkul baru</span>
+                </button>
+              )}
+            </div>
             <CustomSelect
               ariaLabel="Pilih mata kuliah jadwal"
               value={courseId}
@@ -1144,6 +1178,14 @@ export function CalendarView({
                 color: c.color,
                 badge: `${c.sks} SKS`
               }))}
+              footerAction={
+                onOpenCourseManager
+                  ? {
+                      label: 'Tambah / Kelola Mata Kuliah',
+                      onClick: onOpenCourseManager
+                    }
+                  : undefined
+              }
             />
           </div>
 
@@ -1169,18 +1211,29 @@ export function CalendarView({
           </div>
 
           <div>
-            <label htmlFor="cls-room" className="mb-1 block text-[13px] font-medium">
+            <label htmlFor="cls-room" className="mb-1 block text-[12.5px] font-medium">
               Gedung / Ruangan
             </label>
             <input
               id="cls-room"
               type="text"
-              required
               value={room}
-              onChange={(e) => setRoom(e.target.value)}
+              onChange={(e) => {
+                setRoom(e.target.value);
+                if (roomError) setRoomError('');
+              }}
               placeholder="Contoh: Lab Komputer 2 / Gedung C R.301"
-              className="t-input w-full"
+              className={`t-input w-full ${roomError ? 't-input-error' : ''}`}
             />
+            {roomError && (
+              <div
+                className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11.5px] font-medium"
+                style={{ backgroundColor: 'var(--urgent-soft)', color: 'var(--urgent)' }}
+              >
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                <span>{roomError}</span>
+              </div>
+            )}
           </div>
         </form>
       </ResponsiveSheet>

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowDown,
   ArrowUp,
@@ -36,6 +37,7 @@ interface NotesViewProps {
   onToggleNotePin?: (noteId: string) => void;
   onDeleteNote: (noteId: string) => boolean;
   getCourse: (id?: string) => Course;
+  onOpenCourseManager?: () => void;
 }
 
 const BLOCK_OPTIONS: Array<{
@@ -126,8 +128,10 @@ export function NotesView({
   onAddNoteBlock,
   onToggleNotePin,
   onDeleteNote,
-  getCourse
+  getCourse,
+  onOpenCourseManager
 }: NotesViewProps) {
+  const reduceMotion = useReducedMotion();
   const [search, setSearch] = useState('');
   const [courseFilter, setCourseFilter] = useState('all');
   const [slashBlockId, setSlashBlockId] = useState<string | null>(null);
@@ -261,42 +265,49 @@ export function NotesView({
         </button>
       </header>
 
-      {/* Mobile Compact Note Page Switcher Rail (so editor opens right above the fold!) */}
-      <div className="flex items-center gap-2 lg:hidden">
-        <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-0.5">
-          {filteredNotes.map((n) => {
-            const c = getCourse(n.courseId);
-            const isSelected = activeNote?.id === n.id;
-            return (
-              <button
-                key={n.id}
-                type="button"
-                onClick={() => onSelectNote(n.id)}
-                className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-medium transition-colors"
-                style={{
-                  backgroundColor: isSelected ? 'var(--bg-surface)' : 'var(--bg-sidebar)',
-                  borderColor: isSelected ? 'var(--accent)' : 'var(--border)',
-                  color: isSelected ? 'var(--ink)' : 'var(--ink-muted)'
-                }}
-              >
-                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: c.color }} />
-                <span className="max-w-[155px] truncate">{n.title || 'Tanpa judul'}</span>
-              </button>
-            );
-          })}
+      {/* Mobile Clean Padded Note Switcher Card (Never clipped against '+ Baru' button!) */}
+      <div className="t-sheet space-y-2 p-2.5 lg:hidden">
+        <div className="flex items-center justify-between gap-2 px-0.5">
+          <span className="text-[11.5px] font-semibold" style={{ color: 'var(--ink-muted)' }}>
+            Halaman Catatan ({filteredNotes.length})
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              const id = onCreateNote(courseFilter !== 'all' ? courseFilter : undefined);
+              onSelectNote(id);
+            }}
+            className="t-btn t-btn-primary t-btn-sm !h-7 !px-2.5 !text-[11.5px]"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Halaman baru</span>
+          </button>
         </div>
 
-        <button
-          type="button"
-          onClick={() => {
-            const id = onCreateNote(courseFilter !== 'all' ? courseFilter : undefined);
-            onSelectNote(id);
-          }}
-          className="t-btn t-btn-primary t-btn-sm shrink-0 !h-8 !px-3"
-        >
-          <Plus className="h-3.5 w-3.5" />
-          <span>Baru</span>
-        </button>
+        {filteredNotes.length > 0 && (
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
+            {filteredNotes.map((n) => {
+              const c = getCourse(n.courseId);
+              const isSelected = activeNote?.id === n.id;
+              return (
+                <button
+                  key={n.id}
+                  type="button"
+                  onClick={() => onSelectNote(n.id)}
+                  className="relative inline-flex h-7.5 shrink-0 items-center gap-1.5 rounded-full border px-2.5 text-[12px] font-medium transition-transform active:scale-95"
+                  style={{
+                    backgroundColor: isSelected ? 'var(--accent-soft)' : 'var(--bg-canvas)',
+                    borderColor: isSelected ? 'var(--accent)' : 'var(--border)',
+                    color: isSelected ? 'var(--accent-ink)' : 'var(--ink-muted)'
+                  }}
+                >
+                  <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: c.color }} />
+                  <span className="max-w-[165px] truncate">{n.title || 'Tanpa judul'}</span>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-12">
@@ -333,6 +344,14 @@ export function NotesView({
                   color: c.color
                 }))
               ]}
+              footerAction={
+                onOpenCourseManager
+                  ? {
+                      label: 'Tambah / Kelola Mata Kuliah',
+                      onClick: onOpenCourseManager
+                    }
+                  : undefined
+              }
             />
           </div>
 
@@ -424,81 +443,98 @@ export function NotesView({
           </div>
         </aside>
 
-        {/* Right Notion Document Sheet */}
+        {/* Right Notion Document Sheet with Smooth Page-Switch Animation */}
         {activeNote ? (
-          <section className="t-sheet p-4 sm:p-8 lg:col-span-8">
-            {/* Document Top Meta Bar */}
-            <div
-              className="mb-5 flex flex-wrap items-center justify-between gap-2 border-b pb-4"
-              style={{ borderColor: 'var(--rule)' }}
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <CustomSelect
-                  ariaLabel="Mata kuliah halaman ini"
-                  variant="pill"
-                  value={activeNote.courseId}
-                  onChange={(val) => onUpdateNoteMeta(activeNote.id, { courseId: val })}
-                  options={courses.map((c) => ({
-                    value: c.id,
-                    label: c.name,
-                    color: c.color,
-                    badge: `${c.sks} SKS`
-                  }))}
+          <div className="lg:col-span-8">
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.section
+                key={activeNote.id}
+                initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 7 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -5 }}
+                transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+                className="t-sheet p-4 sm:p-7"
+              >
+                {/* Document Top Meta Bar */}
+                <div
+                  className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b pb-3.5"
+                  style={{ borderColor: 'var(--rule)' }}
+                >
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <CustomSelect
+                      ariaLabel="Mata kuliah halaman ini"
+                      variant="pill"
+                      value={activeNote.courseId}
+                      onChange={(val) => onUpdateNoteMeta(activeNote.id, { courseId: val })}
+                      options={courses.map((c) => ({
+                        value: c.id,
+                        label: c.name,
+                        color: c.color,
+                        badge: `${c.sks} SKS`
+                      }))}
+                      footerAction={
+                        onOpenCourseManager
+                          ? {
+                              label: 'Tambah / Kelola Mata Kuliah',
+                              onClick: onOpenCourseManager
+                            }
+                          : undefined
+                      }
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => onUpdateNoteMeta(activeNote.id, { pinned: !activeNote.pinned })}
+                      className={`t-btn t-btn-sm !h-7.5 !px-2.5 !text-[11.5px] ${
+                        activeNote.pinned ? 't-btn-accent' : 't-btn-secondary'
+                      }`}
+                    >
+                      <Pin className="h-3 w-3" />
+                      <span>{activeNote.pinned ? 'Disematkan' : 'Sematkan'}</span>
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-1">
+                    <span className="mr-1 hidden text-[11.5px] sm:inline" style={{ color: 'var(--ink-faint)' }}>
+                      {activeNote.updatedAt}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={copyMarkdown}
+                      title="Salin sebagai Markdown"
+                      className="t-btn t-btn-ghost t-btn-sm !h-7.5 !px-2"
+                    >
+                      <Copy className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={downloadMarkdown}
+                      title="Unduh file .md"
+                      className="t-btn t-btn-ghost t-btn-sm !h-7.5 !px-2"
+                    >
+                      <Download className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => onDeleteNote(activeNote.id)}
+                      title="Hapus halaman"
+                      className="t-btn t-btn-ghost t-btn-sm !h-7.5 !px-2"
+                      style={{ color: 'var(--urgent)' }}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+
+                {/* Editorial Document Title */}
+                <input
+                  type="text"
+                  value={activeNote.title}
+                  onChange={(e) => onUpdateNoteMeta(activeNote.id, { title: e.target.value })}
+                  placeholder="Judul halaman catatan..."
+                  aria-label="Judul halaman catatan"
+                  className="font-serif-editorial inline-seamless-input mb-3.5 w-full bg-transparent text-[21px] leading-[1.2] tracking-[-0.015em] sm:mb-4 sm:text-[31px]"
                 />
-
-                <button
-                  type="button"
-                  onClick={() => onUpdateNoteMeta(activeNote.id, { pinned: !activeNote.pinned })}
-                  className={`t-btn t-btn-sm !h-7.5 !px-2.5 !text-[12px] ${
-                    activeNote.pinned ? 't-btn-accent' : 't-btn-secondary'
-                  }`}
-                >
-                  <Pin className="h-3 w-3" />
-                  <span>{activeNote.pinned ? 'Disematkan' : 'Sematkan'}</span>
-                </button>
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <span className="mr-1 hidden text-[12px] sm:inline" style={{ color: 'var(--ink-faint)' }}>
-                  {activeNote.updatedAt}
-                </span>
-                <button
-                  type="button"
-                  onClick={copyMarkdown}
-                  title="Salin sebagai Markdown"
-                  className="t-btn t-btn-ghost t-btn-sm !h-7.5 !px-2"
-                >
-                  <Copy className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={downloadMarkdown}
-                  title="Unduh file .md"
-                  className="t-btn t-btn-ghost t-btn-sm !h-7.5 !px-2"
-                >
-                  <Download className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onDeleteNote(activeNote.id)}
-                  title="Hapus halaman"
-                  className="t-btn t-btn-ghost t-btn-sm !h-7.5 !px-2"
-                  style={{ color: 'var(--urgent)' }}
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-
-            {/* Editorial Document Title */}
-            <input
-              type="text"
-              value={activeNote.title}
-              onChange={(e) => onUpdateNoteMeta(activeNote.id, { title: e.target.value })}
-              placeholder="Judul halaman catatan..."
-              aria-label="Judul halaman catatan"
-              className="font-serif-editorial inline-seamless-input mb-4 w-full bg-transparent text-[24px] leading-[1.18] tracking-[-0.015em] sm:mb-5 sm:text-[34px]"
-            />
 
             {/* Blocks Stream */}
             <div className="space-y-2">
@@ -573,7 +609,7 @@ export function NotesView({
                             inputRef={(el) => {
                               blockRefs.current[block.id] = el;
                             }}
-                            className="text-[14.5px] leading-relaxed"
+                            className="text-[13.5px] leading-relaxed"
                             style={{
                               textDecoration: block.done ? 'line-through' : undefined,
                               color: block.done ? 'var(--ink-muted)' : 'var(--ink)'
@@ -583,7 +619,7 @@ export function NotesView({
                       ) : block.type === 'callout' ? (
                         /* Full tinted rounded surface + icon (NO one-sided left border bar!) */
                         <div
-                          className="flex items-start gap-2.5 rounded-xl border p-3.5"
+                          className="flex items-start gap-2.5 rounded-xl border p-3"
                           style={{
                             backgroundColor: 'var(--accent-soft)',
                             borderColor: 'var(--border)'
@@ -601,7 +637,7 @@ export function NotesView({
                             inputRef={(el) => {
                               blockRefs.current[block.id] = el;
                             }}
-                            className="text-[14px] leading-relaxed font-medium"
+                            className="text-[13.5px] leading-relaxed font-medium"
                             style={{ color: 'var(--ink)' }}
                           />
                         </div>
@@ -621,12 +657,12 @@ export function NotesView({
                             inputRef={(el) => {
                               blockRefs.current[block.id] = el;
                             }}
-                            className="font-mono-code min-w-[260px] text-[12.5px] leading-relaxed sm:text-[13px]"
+                            className="font-mono-code min-w-[260px] text-[12px] leading-relaxed sm:text-[12.5px]"
                           />
                         </div>
                       ) : block.type === 'formula' ? (
                         <div
-                          className="flex items-center gap-2.5 rounded-xl border px-3.5 py-2.5"
+                          className="flex items-center gap-2.5 rounded-xl border px-3 py-2"
                           style={{
                             backgroundColor: 'var(--bg-canvas)',
                             borderColor: 'var(--border)'
@@ -641,7 +677,7 @@ export function NotesView({
                             inputRef={(el) => {
                               blockRefs.current[block.id] = el;
                             }}
-                            className="font-mono-code text-[13.5px] font-medium"
+                            className="font-mono-code text-[12.5px] font-medium sm:text-[13px]"
                           />
                         </div>
                       ) : block.type === 'h1' ? (
@@ -653,7 +689,7 @@ export function NotesView({
                           inputRef={(el) => {
                             blockRefs.current[block.id] = el;
                           }}
-                          className="pt-2 text-[20px] font-semibold tracking-[-0.015em]"
+                          className="pt-1.5 text-[17.5px] font-semibold tracking-[-0.015em] sm:text-[20px]"
                         />
                       ) : block.type === 'h2' ? (
                         <AutoTextarea
@@ -664,7 +700,7 @@ export function NotesView({
                           inputRef={(el) => {
                             blockRefs.current[block.id] = el;
                           }}
-                          className="pt-1.5 text-[16.5px] font-semibold tracking-[-0.01em]"
+                          className="pt-1 text-[15px] font-semibold tracking-[-0.01em] sm:text-[16.5px]"
                         />
                       ) : (
                         <AutoTextarea
@@ -675,7 +711,7 @@ export function NotesView({
                           inputRef={(el) => {
                             blockRefs.current[block.id] = el;
                           }}
-                          className="text-[14.5px] leading-[1.65]"
+                          className="text-[13.5px] leading-[1.62] sm:text-[14px]"
                         />
                       )}
 
@@ -754,7 +790,7 @@ export function NotesView({
 
             {/* Bottom Add Block Bar */}
             <div
-              className="mt-6 flex flex-wrap items-center gap-1.5 border-t pt-4"
+              className="mt-5 flex flex-wrap items-center gap-1.5 border-t pt-3.5"
               style={{ borderColor: 'var(--rule)' }}
             >
               {BLOCK_OPTIONS.slice(0, 7).map((opt) => (
@@ -765,14 +801,16 @@ export function NotesView({
                     const id = onAddNoteBlock(activeNote.id, opt.type);
                     if (opt.type !== 'divider') focusBlockSoon(id);
                   }}
-                  className="t-btn t-btn-secondary t-btn-sm !h-7.5 !px-2.5 !text-[12px]"
+                  className="t-btn t-btn-secondary t-btn-sm !h-7 !px-2.5 !text-[11.5px]"
                 >
                   {opt.icon}
                   <span>{opt.label}</span>
                 </button>
               ))}
             </div>
-          </section>
+              </motion.section>
+            </AnimatePresence>
+          </div>
         ) : (
           <section className="t-sheet flex flex-col items-center justify-center px-6 py-14 text-center lg:col-span-8">
             <div className="text-[15px] font-semibold">Belum ada halaman catatan kuliah</div>

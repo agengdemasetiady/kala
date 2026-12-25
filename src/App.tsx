@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { MotionConfig, motion, useReducedMotion } from 'motion/react';
-import { Bell, Compass, LogIn, Settings } from 'lucide-react';
+import { AnimatePresence, MotionConfig, motion, useReducedMotion } from 'motion/react';
+import { Bell, Compass, FolderPlus, LogIn, Settings } from 'lucide-react';
 import { Toaster, toast } from 'sonner';
 import { AuthModal, type AuthModalTab } from './components/AuthModal';
 import { CharacterAvatar } from './components/CharacterAvatar';
 import { CommandPalette } from './components/CommandPalette';
+import { CourseManagerSheet } from './components/CourseManagerSheet';
 import { FloatingFocusPod, useFocusSession } from './components/FocusTimer';
 import { MobileBottomNav, MobileTopBar } from './components/MobileNav';
 import { SettingsModal } from './components/SettingsModal';
@@ -50,6 +51,7 @@ type SurfaceMode = 'landing' | 'portal' | 'workspace';
 
 const TAB_ENTERED_SESSION_KEY = 'kala_tab_entered_v1';
 const PUBLIC_PAGES: PublicPageId[] = ['beranda', 'fitur', 'panduan', 'kontak'];
+const VIEW_ORDER: ViewId[] = ['home', 'tasks', 'notes', 'calendar', 'patungan'];
 
 const PAGE_SEO_TITLES: Record<PublicPageId, string> = {
   beranda: 'Kala - Ruang Kerja Mahasiswa',
@@ -145,10 +147,22 @@ export function App() {
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [activeView, setActiveView] = useState<ViewId>('home');
+  const [navDir, setNavDir] = useState<1 | -1>(1);
   const [courseFilter, setCourseFilter] = useState<string>('all');
   const [activeNoteId, setActiveNoteId] = useState<string | null>(
     store.state.notes[0]?.id || null
   );
+
+  const navigateView = useCallback((next: ViewId) => {
+    setActiveView((prev) => {
+      if (prev !== next) {
+        const fromIdx = VIEW_ORDER.indexOf(prev);
+        const toIdx = VIEW_ORDER.indexOf(next);
+        setNavDir(toIdx >= fromIdx ? 1 : -1);
+      }
+      return next;
+    });
+  }, []);
 
   const [backendConfig, setBackendConfig] = useState<BackendConfig | null>(null);
   const skipNextPushRef = useRef(false);
@@ -161,6 +175,7 @@ export function App() {
   const [authInitialTab, setAuthInitialTab] = useState<AuthModalTab>('login');
   const [resetToken, setResetToken] = useState<string | null>(null);
   const [avatarStudioOpen, setAvatarStudioOpen] = useState(false);
+  const [courseManagerOpen, setCourseManagerOpen] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [presetTaskDate, setPresetTaskDate] = useState<string | undefined>(undefined);
@@ -664,7 +679,7 @@ export function App() {
             collapsed={sidebarCollapsed}
             onSetCollapsed={setSidebarCollapsed}
             activeView={activeView}
-            onNavigate={setActiveView}
+            onNavigate={navigateView}
             pendingTaskCount={store.metrics.pendingTasks.length}
             unpaidPeopleCount={store.metrics.unpaidPeople}
             courses={store.state.courses}
@@ -673,10 +688,11 @@ export function App() {
             schedule={store.state.schedule}
             onSelectCourse={(cId) => {
               setCourseFilter(cId);
-              setActiveView('tasks');
+              navigateView('tasks');
             }}
             onAddCourse={store.addCourse}
             onDeleteCourse={store.deleteCourse}
+            onOpenCourseManager={() => setCourseManagerOpen(true)}
             onOpenTask={openExistingTask}
             onToggleTaskPin={store.toggleTaskPin}
             onOpenNote={(id) => setActiveNoteId(id)}
@@ -697,7 +713,7 @@ export function App() {
           <div className="flex min-w-0 flex-1 flex-col">
             <MobileTopBar
               activeView={activeView}
-              onNavigate={setActiveView}
+              onNavigate={navigateView}
               profile={store.state.profile}
               themeMode={themeMode}
               resolvedTheme={resolvedTheme}
@@ -738,8 +754,18 @@ export function App() {
                   <div className="flex items-center gap-1.5">
                     <button
                       type="button"
+                      onClick={() => setCourseManagerOpen(true)}
+                      className="t-btn t-btn-ghost t-btn-sm !h-8 !px-2.5 !text-[12px]"
+                      title="Tambah atau kelola mata kuliah"
+                    >
+                      <FolderPlus className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
+                      <span>Mata kuliah</span>
+                    </button>
+
+                    <button
+                      type="button"
                       onClick={triggerTestPush}
-                      className="t-btn t-btn-ghost t-btn-sm !h-8 !px-2.5 !text-[12.5px]"
+                      className="t-btn t-btn-ghost t-btn-sm !h-8 !px-2.5 !text-[12px]"
                       title="Kirim notifikasi pengingat tenggat"
                     >
                       <Bell className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
@@ -799,117 +825,124 @@ export function App() {
                   </div>
                 </div>
 
-                {/* Fast 150ms GPU-composited View Switch Transition (zero lag, zero jank) */}
-                <motion.div
-                  key={activeView}
-                  initial={reduceMotion ? false : { opacity: 0, y: 5 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.15, ease: [0.23, 1, 0.32, 1] }}
-                >
-                  {activeView === 'home' && (
-                    <HomeView
-                      todayIso={store.todayIso}
-                      profile={store.state.profile}
-                      isDemoMode={isDemoSession}
-                      courses={store.state.courses}
-                      schedule={store.state.schedule}
-                      tasks={store.state.tasks}
-                      notes={store.state.notes}
-                      patungan={store.state.patungan}
-                      notifPrefs={store.state.notifPrefs}
-                      metrics={store.metrics}
-                      getCourse={store.getCourse}
-                      onNavigate={setActiveView}
-                      onSelectCourse={(cId) => {
-                        setCourseFilter(cId);
-                        setActiveView('tasks');
-                      }}
-                      onAddTaskQuick={store.addTask}
-                      onOpenNewTaskModal={() => openNewTaskModal()}
-                      onOpenTask={openExistingTask}
-                      onToggleTaskDone={store.toggleTaskDone}
-                      onToggleTaskPin={store.toggleTaskPin}
-                      onStartFocus={startFocusOnTask}
-                      onOpenNote={(id) => setActiveNoteId(id)}
-                      onToggleNotePin={store.toggleNotePin}
-                      onToggleMemberPaid={store.toggleMemberPaid}
-                      onUpdateProfile={store.updateProfile}
-                      onTestPush={triggerTestPush}
-                      onOpenSettings={() => setSettingsOpen(true)}
-                      onOpenAvatarStudio={() => setAvatarStudioOpen(true)}
-                      onOpenAuth={() => openAuthModal('register')}
-                    />
-                  )}
+                {/* Direction-aware 160ms GPU-composited View Switch Choreography (zero lag, zero jank) */}
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.div
+                    key={activeView}
+                    initial={reduceMotion ? false : { opacity: 0, x: navDir * 8, y: 3 }}
+                    animate={{ opacity: 1, x: 0, y: 0 }}
+                    exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: navDir * -6 }}
+                    transition={{ duration: 0.15, ease: [0.23, 1, 0.32, 1] }}
+                  >
+                    {activeView === 'home' && (
+                      <HomeView
+                        todayIso={store.todayIso}
+                        profile={store.state.profile}
+                        isDemoMode={isDemoSession}
+                        courses={store.state.courses}
+                        schedule={store.state.schedule}
+                        tasks={store.state.tasks}
+                        notes={store.state.notes}
+                        patungan={store.state.patungan}
+                        notifPrefs={store.state.notifPrefs}
+                        metrics={store.metrics}
+                        getCourse={store.getCourse}
+                        onNavigate={navigateView}
+                        onSelectCourse={(cId) => {
+                          setCourseFilter(cId);
+                          navigateView('tasks');
+                        }}
+                        onAddTaskQuick={store.addTask}
+                        onOpenNewTaskModal={() => openNewTaskModal()}
+                        onOpenTask={openExistingTask}
+                        onToggleTaskDone={store.toggleTaskDone}
+                        onToggleTaskPin={store.toggleTaskPin}
+                        onStartFocus={startFocusOnTask}
+                        onOpenNote={(id) => setActiveNoteId(id)}
+                        onToggleNotePin={store.toggleNotePin}
+                        onToggleMemberPaid={store.toggleMemberPaid}
+                        onUpdateProfile={store.updateProfile}
+                        onTestPush={triggerTestPush}
+                        onOpenSettings={() => setSettingsOpen(true)}
+                        onOpenAvatarStudio={() => setAvatarStudioOpen(true)}
+                        onOpenCourseManager={() => setCourseManagerOpen(true)}
+                        onOpenAuth={() => openAuthModal('register')}
+                      />
+                    )}
 
-                  {activeView === 'tasks' && (
-                    <TasksView
-                      todayIso={store.todayIso}
-                      courses={store.state.courses}
-                      tasks={store.state.tasks}
-                      courseFilter={courseFilter}
-                      onChangeCourseFilter={setCourseFilter}
-                      getCourse={store.getCourse}
-                      onAddTaskQuick={store.addTask}
-                      onOpenNewTaskModal={() => openNewTaskModal()}
-                      onOpenTask={openExistingTask}
-                      onToggleTaskDone={store.toggleTaskDone}
-                      onToggleTaskPin={store.toggleTaskPin}
-                      onMoveTaskStatus={store.moveTaskStatus}
-                      onStartFocus={(id) => startFocusOnTask(id)}
-                    />
-                  )}
+                    {activeView === 'tasks' && (
+                      <TasksView
+                        todayIso={store.todayIso}
+                        courses={store.state.courses}
+                        tasks={store.state.tasks}
+                        courseFilter={courseFilter}
+                        onChangeCourseFilter={setCourseFilter}
+                        getCourse={store.getCourse}
+                        onAddTaskQuick={store.addTask}
+                        onOpenNewTaskModal={() => openNewTaskModal()}
+                        onOpenTask={openExistingTask}
+                        onToggleTaskDone={store.toggleTaskDone}
+                        onToggleTaskPin={store.toggleTaskPin}
+                        onMoveTaskStatus={store.moveTaskStatus}
+                        onStartFocus={(id) => startFocusOnTask(id)}
+                        onOpenCourseManager={() => setCourseManagerOpen(true)}
+                      />
+                    )}
 
-                  {activeView === 'notes' && (
-                    <NotesView
-                      courses={store.state.courses}
-                      notes={store.state.notes}
-                      activeNoteId={activeNoteId}
-                      onSelectNote={setActiveNoteId}
-                      onCreateNote={store.createNote}
-                      onUpdateNoteMeta={store.updateNoteMeta}
-                      onUpdateNoteBlocks={store.updateNoteBlocks}
-                      onAddNoteBlock={store.addNoteBlock}
-                      onToggleNotePin={store.toggleNotePin}
-                      onDeleteNote={store.deleteNote}
-                      getCourse={store.getCourse}
-                    />
-                  )}
+                    {activeView === 'notes' && (
+                      <NotesView
+                        courses={store.state.courses}
+                        notes={store.state.notes}
+                        activeNoteId={activeNoteId}
+                        onSelectNote={setActiveNoteId}
+                        onCreateNote={store.createNote}
+                        onUpdateNoteMeta={store.updateNoteMeta}
+                        onUpdateNoteBlocks={store.updateNoteBlocks}
+                        onAddNoteBlock={store.addNoteBlock}
+                        onToggleNotePin={store.toggleNotePin}
+                        onDeleteNote={store.deleteNote}
+                        getCourse={store.getCourse}
+                        onOpenCourseManager={() => setCourseManagerOpen(true)}
+                      />
+                    )}
 
-                  {activeView === 'calendar' && (
-                    <CalendarView
-                      todayIso={store.todayIso}
-                      courses={store.state.courses}
-                      schedule={store.state.schedule}
-                      tasks={store.state.tasks}
-                      getCourse={store.getCourse}
-                      onOpenTask={openExistingTask}
-                      onOpenNewTaskOnDate={(iso) => openNewTaskModal(iso)}
-                      onAddClassSession={store.addClassSession}
-                      onDeleteClassSession={store.deleteClassSession}
-                    />
-                  )}
+                    {activeView === 'calendar' && (
+                      <CalendarView
+                        todayIso={store.todayIso}
+                        courses={store.state.courses}
+                        schedule={store.state.schedule}
+                        tasks={store.state.tasks}
+                        getCourse={store.getCourse}
+                        onOpenTask={openExistingTask}
+                        onOpenNewTaskOnDate={(iso) => openNewTaskModal(iso)}
+                        onAddClassSession={store.addClassSession}
+                        onDeleteClassSession={store.deleteClassSession}
+                        onOpenCourseManager={() => setCourseManagerOpen(true)}
+                      />
+                    )}
 
-                  {activeView === 'patungan' && (
-                    <PatunganView
-                      patungan={store.state.patungan}
-                      resolvedTheme={resolvedTheme}
-                      metrics={store.metrics}
-                      externalOpenNew={openPatunganCreateSignal}
-                      onConsumeExternalOpen={() => setOpenPatunganCreateSignal(false)}
-                      onAddPatungan={store.addPatungan}
-                      onUpdatePatungan={store.updatePatungan}
-                      onToggleMemberPaid={store.toggleMemberPaid}
-                      onUpdateMemberPayment={store.updateMemberPayment}
-                      onDeletePatungan={store.deletePatungan}
-                    />
-                  )}
-                </motion.div>
+                    {activeView === 'patungan' && (
+                      <PatunganView
+                        patungan={store.state.patungan}
+                        resolvedTheme={resolvedTheme}
+                        metrics={store.metrics}
+                        externalOpenNew={openPatunganCreateSignal}
+                        onConsumeExternalOpen={() => setOpenPatunganCreateSignal(false)}
+                        onAddPatungan={store.addPatungan}
+                        onUpdatePatungan={store.updatePatungan}
+                        onToggleMemberPaid={store.toggleMemberPaid}
+                        onUpdateMemberPayment={store.updateMemberPayment}
+                        onDeletePatungan={store.deletePatungan}
+                      />
+                    )}
+                  </motion.div>
+                </AnimatePresence>
               </div>
             </main>
 
             <MobileBottomNav
               activeView={activeView}
-              onNavigate={setActiveView}
+              onNavigate={navigateView}
               pendingTaskCount={store.metrics.pendingTasks.length}
               unpaidPeopleCount={store.metrics.unpaidPeople}
               resolvedTheme={resolvedTheme}
@@ -983,6 +1016,20 @@ export function App() {
         onDelete={store.deleteTask}
         onStartFocus={(id) => startFocusOnTask(id)}
         onOpenAuth={() => openAuthModal('login')}
+        onOpenCourseManager={() => setCourseManagerOpen(true)}
+      />
+
+      <CourseManagerSheet
+        open={courseManagerOpen}
+        onClose={() => setCourseManagerOpen(false)}
+        courses={store.state.courses}
+        onAddCourse={store.addCourse}
+        onUpdateCourse={store.updateCourse}
+        onDeleteCourse={store.deleteCourse}
+        onSelectCourse={(cId) => {
+          setCourseFilter(cId);
+          navigateView('tasks');
+        }}
       />
 
       <AuthModal

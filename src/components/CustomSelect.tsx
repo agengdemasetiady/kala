@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Check, ChevronDown } from 'lucide-react';
+import { Check, ChevronDown, Plus } from 'lucide-react';
 
 export interface SelectOption<T extends string = string> {
   value: T;
@@ -22,6 +22,10 @@ interface CustomSelectProps<T extends string = string> {
   align?: 'left' | 'right';
   mobileAlign?: 'left' | 'right';
   className?: string;
+  footerAction?: {
+    label: string;
+    onClick: () => void;
+  };
 }
 
 export function CustomSelect<T extends string = string>({
@@ -33,7 +37,8 @@ export function CustomSelect<T extends string = string>({
   variant = 'field',
   align = 'left',
   mobileAlign,
-  className = ''
+  className = '',
+  footerAction
 }: CustomSelectProps<T>) {
   const [open, setOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(() =>
@@ -71,7 +76,7 @@ export function CustomSelect<T extends string = string>({
     let left = effectiveAlign === 'right' ? rect.right - width : rect.left;
     left = Math.max(margin, Math.min(left, vw - width - margin));
 
-    const estimatedHeight = Math.min(304, options.length * 48 + 16);
+    const estimatedHeight = Math.min(312, options.length * 44 + (footerAction ? 44 : 16));
     const spaceBelow = vh - rect.bottom - margin;
     const openUpward = spaceBelow < estimatedHeight && rect.top > spaceBelow;
 
@@ -164,8 +169,8 @@ export function CustomSelect<T extends string = string>({
         onKeyDown={handleKeyDown}
         className={
           variant === 'pill'
-            ? 'hover-border inline-flex h-8 max-w-full items-center justify-between gap-1.5 rounded-full border px-3 text-[12.5px] font-medium transition-[border-color,box-shadow,transform] duration-150 active:scale-[0.98]'
-            : 'hover-border flex h-[2.4rem] w-full items-center justify-between gap-2 rounded-[11px] border px-3 text-left text-[13px] font-medium transition-[border-color,box-shadow,transform] duration-150 active:scale-[0.99]'
+            ? 'hover-border inline-flex h-7.5 max-w-full items-center justify-between gap-1.5 rounded-full border px-2.5 text-[12px] font-medium transition-[border-color,box-shadow,transform] duration-150 active:scale-[0.98]'
+            : 'hover-border flex h-[2.28rem] w-full items-center justify-between gap-2 rounded-[10px] border px-3 text-left text-[12.5px] font-medium transition-[border-color,box-shadow,transform] duration-150 active:scale-[0.99]'
         }
         style={{
           backgroundColor: 'var(--bg-surface)',
@@ -242,7 +247,7 @@ export function CustomSelect<T extends string = string>({
                         onChange(opt.value);
                         setOpen(false);
                       }}
-                      className="flex w-full items-center justify-between gap-2.5 rounded-[9px] px-2.5 py-2 text-left text-[12.5px] transition-colors"
+                      className="flex w-full items-center justify-between gap-2 rounded-[9px] px-2.5 py-1.5 text-left text-[12px] transition-colors"
                       style={{
                         backgroundColor: isSelected
                           ? 'var(--accent-soft)'
@@ -264,7 +269,7 @@ export function CustomSelect<T extends string = string>({
                           <span className="block truncate font-medium">{opt.label}</span>
                           {opt.sub && (
                             <span
-                              className="block truncate text-[11px]"
+                              className="block truncate text-[10.5px]"
                               style={{ color: 'var(--ink-muted)' }}
                             >
                               {opt.sub}
@@ -276,7 +281,7 @@ export function CustomSelect<T extends string = string>({
                       <span className="flex shrink-0 items-center gap-1.5">
                         {opt.badge && (
                           <span
-                            className="num rounded-md px-1.5 py-0.5 text-[10.5px]"
+                            className="num rounded-md px-1.5 py-0.5 text-[10px]"
                             style={{
                               backgroundColor: 'var(--bg-subtle)',
                               color: 'var(--ink-muted)'
@@ -292,6 +297,25 @@ export function CustomSelect<T extends string = string>({
                     </button>
                   );
                 })}
+                {footerAction && (
+                  <div
+                    className="mt-1 border-t pt-1"
+                    style={{ borderColor: 'var(--rule)' }}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setOpen(false);
+                        footerAction.onClick();
+                      }}
+                      className="hover-row flex w-full items-center gap-2 rounded-[9px] px-2.5 py-1.5 text-left text-[12px] font-semibold transition-colors"
+                      style={{ color: 'var(--accent-ink)' }}
+                    >
+                      <Plus className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">{footerAction.label}</span>
+                    </button>
+                  </div>
+                )}
               </motion.div>
             )}
           </AnimatePresence>,

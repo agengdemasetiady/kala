@@ -450,7 +450,7 @@ export function AuthModal({
               </button>
             </div>
           ) : (
-            <form onSubmit={handleForgotSubmit} className="space-y-3.5">
+            <form noValidate onSubmit={handleForgotSubmit} className="space-y-3.5">
               {!emailReady && (
                 <div
                   className="flex items-start gap-2 rounded-xl border px-3 py-2.5 text-[12px]"
@@ -534,7 +534,7 @@ export function AuthModal({
           )}
         </div>
       ) : tab === 'reset' ? (
-        <form onSubmit={handleResetPasswordSubmit} className="space-y-3.5">
+        <form noValidate onSubmit={handleResetPasswordSubmit} className="space-y-3.5">
           <div>
             <label htmlFor="new-reset-pass" className="mb-1 block text-[12.5px] font-medium">
               Kata sandi baru
@@ -728,6 +728,7 @@ export function AuthModal({
             {tab === 'login' ? (
               <motion.form
                 key="form-login"
+                noValidate
                 onSubmit={handleLoginSubmit}
                 autoComplete="on"
                 initial={reduceMotion ? { opacity: 0 } : { opacity: 0, x: -10 }}
@@ -855,6 +856,7 @@ export function AuthModal({
             ) : (
               <motion.form
                 key="form-register"
+                noValidate
                 onSubmit={handleRegisterSubmit}
                 autoComplete="off"
                 initial={reduceMotion ? { opacity: 0 } : { opacity: 0, x: 10 }}

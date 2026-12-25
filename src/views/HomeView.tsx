@@ -22,6 +22,7 @@ import {
   Sigma,
   Smile,
   Timer,
+  X,
   Zap
 } from 'lucide-react';
 import { AnimatedNavIcon } from '../components/AnimatedNavIcon';
@@ -83,6 +84,7 @@ interface HomeViewProps {
   onTestPush: () => void;
   onOpenSettings: () => void;
   onOpenAvatarStudio: () => void;
+  onOpenCourseManager: () => void;
   onOpenAuth?: () => void;
 }
 
@@ -173,12 +175,14 @@ export function HomeView({
   onToggleMemberPaid,
   onUpdateProfile,
   onOpenAvatarStudio,
+  onOpenCourseManager,
   onOpenAuth
 }: HomeViewProps) {
   const reduceMotion = useReducedMotion();
   const [selectedDayIdx, setSelectedDayIdx] = useState<number>(() => getDayIndexMon0(todayIso));
   const [greetingIdx, setGreetingIdx] = useState(1);
   const [ctxMenu, setCtxMenu] = useState<ContextMenuState | null>(null);
+  const [confirmingTaskId, setConfirmingTaskId] = useState<string | null>(null);
   const [widgetOrder, setWidgetOrder] = useState<MetricWidgetId[]>(loadWidgetOrder);
   const [draggingWidget, setDraggingWidget] = useState<MetricWidgetId | null>(null);
   const [dragOverWidget, setDragOverWidget] = useState<MetricWidgetId | null>(null);
@@ -306,39 +310,23 @@ export function HomeView({
                   animate={{ opacity: 1, y: 0 }}
                   exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
                   transition={{ duration: 0.15, ease: [0.2, 0, 0, 1] }}
-                  className="font-serif-editorial text-[21px] leading-[1.16] tracking-[-0.015em] sm:text-[32px]"
+                  className="font-serif-editorial text-[19.5px] leading-[1.18] tracking-[-0.015em] sm:text-[30px]"
                 >
                   {currentGreeting}
                 </motion.h1>
               </AnimatePresence>
               <span
-                className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full opacity-60 transition-all group-hover:rotate-90 group-hover:opacity-100 active:rotate-180"
+                className="inline-flex h-5.5 w-5.5 shrink-0 items-center justify-center rounded-full opacity-65 transition-all group-hover:rotate-90 group-hover:opacity-100 active:rotate-180"
                 style={{ backgroundColor: 'var(--bg-subtle)', color: 'var(--ink-muted)' }}
               >
                 <RefreshCw className="h-3 w-3" />
               </span>
             </button>
-
-            <AnimatePresence initial={false}>
-              {activeMood && (
-                <motion.p
-                  key={activeMood.id}
-                  initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -3 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  transition={{ duration: 0.15 }}
-                  className="mt-1 text-[12px] font-medium sm:text-[12.5px]"
-                  style={{ color: 'var(--accent-ink)' }}
-                >
-                  {activeMood.reply}
-                </motion.p>
-              )}
-            </AnimatePresence>
           </div>
         </div>
 
         {/* Single-row horizontal pill rail on mobile (zero vertical push!), wraps cleanly on desktop */}
-        <div className="no-scrollbar -mx-4 flex items-center gap-1.5 overflow-x-auto px-4 pb-0.5 sm:mx-0 sm:flex-wrap sm:px-0">
+        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap">
           <span className="t-pill t-pill-neutral">
             {todayDayName}, {formatShortDateId(todayIso)}
           </span>
@@ -388,6 +376,78 @@ export function HomeView({
             );
           })}
         </div>
+
+        {/* Interactive Action Card for Selected Mood Chip */}
+        <AnimatePresence initial={false}>
+          {activeMood && (
+            <motion.div
+              key={activeMood.id}
+              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -6, scale: 0.99 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4, scale: 0.99 }}
+              transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 text-[12px]"
+              style={{
+                backgroundColor: 'var(--accent-soft)',
+                borderColor: 'var(--border)',
+                color: 'var(--ink)'
+              }}
+            >
+              <div className="flex min-w-0 items-center gap-2">
+                <span style={{ color: 'var(--accent-ink)' }}>{activeMood.icon}</span>
+                <span className="font-medium">{activeMood.reply}</span>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-1.5">
+                {activeMood.id === 'focus' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (pendingSorted[0]) onStartFocus(pendingSorted[0].id, true);
+                      else onOpenNewTaskModal();
+                    }}
+                    className="t-btn t-btn-primary t-btn-sm !h-6.5 !px-2.5 !text-[11px]"
+                  >
+                    <Timer className="h-3 w-3" />
+                    <span>{pendingSorted[0] ? 'Mulai Fokus 25m' : 'Buat Tugas'}</span>
+                  </button>
+                )}
+                {activeMood.id === 'rush' && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('tasks')}
+                    className="t-btn t-btn-primary t-btn-sm !h-6.5 !px-2.5 !text-[11px]"
+                  >
+                    <span>Buka Tugas Mendesak</span>
+                  </button>
+                )}
+                {activeMood.id === 'chill' && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('notes')}
+                    className="t-btn t-btn-secondary t-btn-sm !h-6.5 !px-2.5 !text-[11px]"
+                  >
+                    <span>Baca Catatan</span>
+                  </button>
+                )}
+                {activeMood.id === 'good' && (
+                  <span className="num rounded-full px-2 py-0.5 text-[11px] font-semibold" style={{ backgroundColor: 'var(--bg-surface)', color: 'var(--accent-ink)' }}>
+                    {donePct}% selesai
+                  </span>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => onUpdateProfile({ mood: undefined })}
+                  aria-label="Tutup mode"
+                  className="inline-flex h-6 w-6 items-center justify-center rounded-full opacity-70 hover:opacity-100"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
       </header>
 
       {/* Zero-Delay Inline Quick Capture */}
@@ -395,6 +455,8 @@ export function HomeView({
         todayIso={todayIso}
         courses={courses}
         onAddTask={onAddTaskQuick}
+        onOpenNewTaskModal={onOpenNewTaskModal}
+        onOpenCourseManager={onOpenCourseManager}
       />
 
       {/* 4 Interactive Metric Widget Cards (Desktop Drag-and-Swap Reorderable with Spring Layout!) */}
@@ -446,27 +508,27 @@ export function HomeView({
                       opacity: isBeingDragged ? 0.65 : 1,
                       borderColor: isDropHover ? 'var(--accent)' : undefined
                     }}
-                    className="t-sheet hover-border group relative flex w-full flex-col justify-between p-3.5 text-left transition-colors sm:p-4 lg:cursor-grab lg:active:cursor-grabbing"
+                    className="t-sheet hover-border group relative flex w-full flex-col justify-between p-3 text-left transition-colors sm:p-4 lg:cursor-grab lg:active:cursor-grabbing"
                   >
                     <GripHorizontal
                       className="pointer-events-none absolute top-2 right-2 hidden h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-45 lg:block"
                       style={{ color: 'var(--ink-muted)' }}
                     />
                     <div className="flex items-center justify-between">
-                      <span className="text-[12px] font-medium sm:text-[12.5px]" style={{ color: 'var(--ink-muted)' }}>
+                      <span className="text-[11.5px] font-medium sm:text-[12.5px]" style={{ color: 'var(--ink-muted)' }}>
                         Tugas aktif
                       </span>
                       <span
-                        className="inline-flex h-6 w-6 items-center justify-center rounded-lg"
+                        className="inline-flex h-5.5 w-5.5 items-center justify-center rounded-lg"
                         style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent-ink)' }}
                       >
                         <AnimatedNavIcon kind="tasks" className="h-3.5 w-3.5" />
                       </span>
                     </div>
 
-                    <div className="mt-3 flex items-end justify-between gap-2">
+                    <div className="mt-2.5 flex items-end justify-between gap-2">
                       <span
-                        className="num text-[26px] leading-none font-semibold tracking-[-0.025em] sm:text-[28px]"
+                        className="num text-[22px] leading-none font-semibold tracking-[-0.025em] sm:text-[27px]"
                         style={{ color: metrics.pendingTasks.length > 0 ? 'var(--accent)' : 'var(--ink)' }}
                       >
                         {metrics.pendingTasks.length}
@@ -506,22 +568,22 @@ export function HomeView({
                       opacity: isBeingDragged ? 0.65 : 1,
                       borderColor: isDropHover ? 'var(--accent)' : undefined
                     }}
-                    className="t-sheet hover-border group relative flex w-full items-center justify-between gap-2 p-3.5 text-left transition-colors sm:p-4 lg:cursor-grab lg:active:cursor-grabbing"
+                    className="t-sheet hover-border group relative flex w-full items-center justify-between gap-2 p-3 text-left transition-colors sm:p-4 lg:cursor-grab lg:active:cursor-grabbing"
                   >
                     <GripHorizontal
                       className="pointer-events-none absolute top-2 right-2 hidden h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-45 lg:block"
                       style={{ color: 'var(--ink-muted)' }}
                     />
                     <div>
-                      <span className="text-[12px] font-medium sm:text-[12.5px]" style={{ color: 'var(--ink-muted)' }}>
+                      <span className="text-[11.5px] font-medium sm:text-[12.5px]" style={{ color: 'var(--ink-muted)' }}>
                         Selesai
                       </span>
-                      <div className="num mt-3 text-[25px] leading-none font-semibold tracking-[-0.025em] sm:text-[27px]">
+                      <div className="num mt-2.5 text-[22px] leading-none font-semibold tracking-[-0.025em] sm:text-[27px]">
                         {donePct}%
                       </div>
                     </div>
 
-                    <svg viewBox="0 0 52 52" className="h-11 w-11 shrink-0 -rotate-90 sm:h-12 sm:w-12">
+                    <svg viewBox="0 0 52 52" className="h-10 w-10 shrink-0 -rotate-90 sm:h-12 sm:w-12">
                       <circle
                         cx="26"
                         cy="26"
@@ -565,18 +627,18 @@ export function HomeView({
                       opacity: isBeingDragged ? 0.65 : 1,
                       borderColor: isDropHover ? 'var(--accent)' : undefined
                     }}
-                    className="t-sheet hover-border group relative flex w-full flex-col justify-between p-3.5 text-left transition-colors sm:p-4 lg:cursor-grab lg:active:cursor-grabbing"
+                    className="t-sheet hover-border group relative flex w-full flex-col justify-between p-3 text-left transition-colors sm:p-4 lg:cursor-grab lg:active:cursor-grabbing"
                   >
                     <GripHorizontal
                       className="pointer-events-none absolute top-2 right-2 hidden h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-45 lg:block"
                       style={{ color: 'var(--ink-muted)' }}
                     />
-                    <span className="text-[12px] font-medium sm:text-[12.5px]" style={{ color: 'var(--ink-muted)' }}>
+                    <span className="text-[11.5px] font-medium sm:text-[12.5px]" style={{ color: 'var(--ink-muted)' }}>
                       Kelas pekan ini
                     </span>
 
-                    <div className="mt-3 flex items-end justify-between gap-2">
-                      <span className="num text-[26px] leading-none font-semibold tracking-[-0.025em] sm:text-[28px]">
+                    <div className="mt-2.5 flex items-end justify-between gap-2">
+                      <span className="num text-[22px] leading-none font-semibold tracking-[-0.025em] sm:text-[27px]">
                         {schedule.length}
                       </span>
                       <span className="mb-0.5 flex h-6 items-end gap-1">
@@ -618,14 +680,14 @@ export function HomeView({
                     opacity: isBeingDragged ? 0.65 : 1,
                     borderColor: isDropHover ? 'var(--accent)' : undefined
                   }}
-                  className="t-sheet hover-border group relative flex w-full flex-col justify-between p-3.5 text-left transition-colors sm:p-4 lg:cursor-grab lg:active:cursor-grabbing"
+                  className="t-sheet hover-border group relative flex w-full flex-col justify-between p-3 text-left transition-colors sm:p-4 lg:cursor-grab lg:active:cursor-grabbing"
                 >
                   <GripHorizontal
                     className="pointer-events-none absolute top-2 right-2 hidden h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-45 lg:block"
                     style={{ color: 'var(--ink-muted)' }}
                   />
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[12px] font-medium sm:text-[12.5px]" style={{ color: 'var(--ink-muted)' }}>
+                    <span className="text-[11.5px] font-medium sm:text-[12.5px]" style={{ color: 'var(--ink-muted)' }}>
                       Patungan
                     </span>
                     {patungan.length > 0 && (
@@ -634,14 +696,14 @@ export function HomeView({
                           <CharacterAvatar
                             key={m.id}
                             name={m.name}
-                            size={20}
+                            size={19}
                             className="ring-1 ring-[var(--bg-surface)]"
                           />
                         ))}
                       </span>
                     )}
                   </div>
-                  <span className="num mt-3 truncate text-[20px] leading-none font-semibold tracking-[-0.025em] sm:text-[24px]">
+                  <span className="num mt-2.5 truncate text-[18.5px] leading-none font-semibold tracking-[-0.025em] sm:text-[23px]">
                     {formatRp(metrics.unpaidTotal)}
                   </span>
                 </button>
@@ -651,10 +713,37 @@ export function HomeView({
         })}
       </section>
 
-      {/* Compact Visual Course Folder Strip: Horizontal snap-carousel on mobile, grid on tablet/desktop */}
-      <section aria-label="Mata kuliah">
+      {/* Visual Course Folder Strip: Aligned cleanly to page left margin + Clear '+ Mata kuliah' button */}
+      <section aria-labelledby="home-courses-heading">
+        <div className="mb-2 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <h2 id="home-courses-heading" className="text-[13.5px] font-semibold tracking-[-0.01em] sm:text-[14px]">
+              Mata kuliah
+            </h2>
+            <span
+              className="num rounded-full border px-2 py-0.2 text-[11px] font-medium"
+              style={{
+                backgroundColor: 'var(--bg-surface)',
+                borderColor: 'var(--border)',
+                color: 'var(--ink-muted)'
+              }}
+            >
+              {courses.length}
+            </span>
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenCourseManager}
+            className="t-pill t-pill-accent cursor-pointer transition-transform active:scale-95"
+          >
+            <Plus className="h-3 w-3" />
+            <span>Tambah / Kelola</span>
+          </button>
+        </div>
+
         <div
-          className="no-scrollbar -mx-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-4 sm:mx-0 sm:grid sm:grid-cols-3 sm:px-0 lg:grid-cols-5"
+          className="no-scrollbar flex gap-2.5 overflow-x-auto pb-0.5 sm:grid sm:grid-cols-3 lg:grid-cols-5"
           style={{ touchAction: 'pan-x pan-y' }}
         >
           {courses.map((c) => {
@@ -667,27 +756,27 @@ export function HomeView({
                 key={c.id}
                 type="button"
                 onClick={() => onSelectCourse(c.id)}
-                className="t-sheet hover-border group flex w-[136px] shrink-0 snap-start flex-col justify-between p-3 text-left transition-[border-color,transform] duration-150 active:scale-[0.98] sm:w-auto"
+                className="t-sheet hover-border group flex w-[132px] shrink-0 flex-col justify-between p-2.5 text-left transition-[border-color,transform] duration-150 active:scale-[0.98] sm:w-auto sm:p-3"
               >
                 <div className="flex items-center justify-between gap-2">
                   <span
-                    className="inline-flex h-8 w-8 items-center justify-center rounded-[10px] text-white transition-transform duration-150 group-hover:scale-105"
+                    className="inline-flex h-7 w-7 items-center justify-center rounded-[9px] text-white transition-transform duration-150 group-hover:scale-105 sm:h-8 sm:w-8"
                     style={{ backgroundColor: c.color }}
                   >
                     {getCourseIcon(c.id)}
                   </span>
                   <span
-                    className="num text-[11.5px] font-medium"
+                    className="num text-[11px] font-medium"
                     style={{ color: 'var(--ink-muted)' }}
                   >
                     {courseDone}/{courseTasks.length}
                   </span>
                 </div>
 
-                <div className="mt-2.5 truncate text-[13.5px] font-semibold">{c.short}</div>
+                <div className="mt-2 truncate text-[12.5px] font-semibold sm:text-[13px]">{c.short}</div>
 
                 <div
-                  className="mt-2 h-1.5 w-full overflow-hidden rounded-full"
+                  className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full"
                   style={{ backgroundColor: 'var(--border)' }}
                 >
                   <div
@@ -698,6 +787,25 @@ export function HomeView({
               </button>
             );
           })}
+
+          <button
+            type="button"
+            onClick={onOpenCourseManager}
+            className="hover-border flex w-[112px] shrink-0 flex-col items-center justify-center gap-1.5 rounded-[14px] border border-dashed p-2.5 text-center transition-colors active:scale-[0.98] sm:w-auto"
+            style={{
+              borderColor: 'var(--control)',
+              color: 'var(--ink-muted)',
+              backgroundColor: 'transparent'
+            }}
+          >
+            <span
+              className="inline-flex h-7 w-7 items-center justify-center rounded-full"
+              style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent-ink)' }}
+            >
+              <Plus className="h-3.5 w-3.5" />
+            </span>
+            <span className="text-[11.5px] font-medium">Matkul baru</span>
+          </button>
         </div>
       </section>
 
@@ -798,102 +906,164 @@ export function HomeView({
                           });
                         }}
                         title="Klik kanan untuk menyematkan ke sidebar"
-                        className="hover-row group flex items-center gap-3 px-4 py-3 transition-colors"
+                        className="hover-row group px-3.5 py-2.5 transition-colors sm:px-4 sm:py-3"
                         style={{ borderColor: 'var(--rule)' }}
                       >
-                        <TaskCheckbox
-                          checked={task.status === 'done'}
-                          onToggle={() => onToggleTaskDone(task.id)}
-                          label={`Tandai selesai ${task.title}`}
-                        />
+                        <div className="flex items-center gap-2.5 sm:gap-3">
+                          <TaskCheckbox
+                            checked={confirmingTaskId === task.id || task.status === 'done'}
+                            onToggle={() =>
+                              setConfirmingTaskId((curr) => (curr === task.id ? null : task.id))
+                            }
+                            label={`Tandai selesai ${task.title}`}
+                          />
 
-                        <div className="min-w-0 flex-1">
-                          <div className="flex items-center gap-1.5">
-                            {task.pinned && (
-                              <Pin className="h-3 w-3 shrink-0" style={{ color: 'var(--accent)' }} />
-                            )}
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              {task.pinned && (
+                                <Pin className="h-3 w-3 shrink-0" style={{ color: 'var(--accent)' }} />
+                              )}
+                              <button
+                                type="button"
+                                onClick={() => onOpenTask(task.id)}
+                                className="truncate text-left text-[13px] font-medium hover:underline sm:text-[13.5px]"
+                              >
+                                {task.title}
+                              </button>
+                              {task.priority === 'high' && (
+                                <span title="Prioritas utama" className="shrink-0" style={{ color: 'var(--urgent)' }}>
+                                  <Flame className="h-3.5 w-3.5 fill-current" />
+                                </span>
+                              )}
+                            </div>
+
+                            <div
+                              className="mt-0.5 flex items-center gap-2 text-[11px] sm:text-[11.5px]"
+                              style={{ color: 'var(--ink-muted)' }}
+                            >
+                              <span className="inline-flex items-center gap-1.5">
+                                <span
+                                  className="h-2 w-2 rounded-full"
+                                  style={{ backgroundColor: course.color }}
+                                />
+                                <span>{course.short}</span>
+                              </span>
+
+                              {task.subtasks.length > 0 && (
+                                <span className="num inline-flex items-center gap-1" title="Sub-tugas">
+                                  <CheckSquare className="h-3 w-3 opacity-70" />
+                                  <span>
+                                    {doneSubs}/{task.subtasks.length}
+                                  </span>
+                                </span>
+                              )}
+
+                              {task.attachments.length > 0 && (
+                                <a
+                                  href={task.attachments[0].url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title={task.attachments[0].label}
+                                  className="num inline-flex items-center gap-1 hover:underline"
+                                  style={{ color: 'var(--accent-ink)' }}
+                                >
+                                  <Paperclip className="h-3 w-3" />
+                                  <span>{task.attachments.length}</span>
+                                </a>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="ml-auto flex shrink-0 items-center gap-2">
                             <button
                               type="button"
-                              onClick={() => onOpenTask(task.id)}
-                              className="truncate text-left text-[14px] font-medium hover:underline"
+                              onClick={() => onStartFocus(task.id, true)}
+                              title="Mulai sesi fokus 25 menit"
+                              aria-label={`Fokus pada ${task.title}`}
+                              className="t-btn t-btn-ghost t-btn-sm hidden !h-7 !w-7 !p-0 opacity-0 transition-opacity group-hover:opacity-100 sm:inline-flex"
                             >
-                              {task.title}
+                              <Timer className="h-3.5 w-3.5" />
                             </button>
-                            {task.priority === 'high' && (
-                              <span title="Prioritas utama" className="shrink-0" style={{ color: 'var(--urgent)' }}>
-                                <Flame className="h-3.5 w-3.5 fill-current" />
-                              </span>
-                            )}
-                          </div>
 
-                          <div
-                            className="mt-0.5 flex items-center gap-2.5 text-[12px]"
-                            style={{ color: 'var(--ink-muted)' }}
-                          >
-                            <span className="inline-flex items-center gap-1.5">
+                            {task.status === 'progress' && (
                               <span
+                                title="Sedang dikerjakan"
                                 className="h-2 w-2 rounded-full"
-                                style={{ backgroundColor: course.color }}
+                                style={{ backgroundColor: 'var(--accent)' }}
                               />
-                              <span>{course.short}</span>
+                            )}
+
+                            <span
+                              className={`t-pill num ${
+                                due.tone === 'urgent'
+                                  ? 't-pill-urgent'
+                                  : due.tone === 'soon'
+                                    ? 't-pill-accent'
+                                    : 't-pill-neutral'
+                              }`}
+                            >
+                              {due.text}
                             </span>
-
-                            {task.subtasks.length > 0 && (
-                              <span className="num inline-flex items-center gap-1" title="Sub-tugas">
-                                <CheckSquare className="h-3 w-3 opacity-70" />
-                                <span>
-                                  {doneSubs}/{task.subtasks.length}
-                                </span>
-                              </span>
-                            )}
-
-                            {task.attachments.length > 0 && (
-                              <a
-                                href={task.attachments[0].url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                title={task.attachments[0].label}
-                                className="num inline-flex items-center gap-1 hover:underline"
-                                style={{ color: 'var(--accent-ink)' }}
-                              >
-                                <Paperclip className="h-3 w-3" />
-                                <span>{task.attachments.length}</span>
-                              </a>
-                            )}
                           </div>
                         </div>
 
-                        <div className="ml-auto flex shrink-0 items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => onStartFocus(task.id, true)}
-                            title="Mulai sesi fokus 25 menit"
-                            aria-label={`Fokus pada ${task.title}`}
-                            className="t-btn t-btn-ghost t-btn-sm hidden !h-7 !w-7 !p-0 opacity-0 transition-opacity group-hover:opacity-100 sm:inline-flex"
-                          >
-                            <Timer className="h-3.5 w-3.5" />
-                          </button>
-
-                          {task.status === 'progress' && (
-                            <span
-                              title="Sedang dikerjakan"
-                              className="h-2 w-2 rounded-full"
-                              style={{ backgroundColor: 'var(--accent)' }}
-                            />
+                        {/* Accidental-tap completion confirmation bar */}
+                        <AnimatePresence initial={false}>
+                          {confirmingTaskId === task.id && (
+                            <motion.div
+                              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                              animate={{ opacity: 1, height: 'auto' }}
+                              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                              transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+                              className="overflow-hidden"
+                            >
+                              <div
+                                ref={(el) => {
+                                  if (el) {
+                                    window.setTimeout(() => {
+                                      el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                                    }, 175);
+                                  }
+                                }}
+                                className="mt-2 flex items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-[11.5px]"
+                                style={{
+                                  scrollMarginBottom: '118px',
+                                  backgroundColor: 'var(--accent-soft)',
+                                  borderColor: 'var(--border)',
+                                  color: 'var(--ink)'
+                                }}
+                              >
+                                <span className="font-medium">Tandai tugas ini sudah selesai?</span>
+                                <div className="flex shrink-0 items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => setConfirmingTaskId(null)}
+                                    className="rounded-full border px-2.5 py-0.5 font-medium transition-transform active:scale-95"
+                                    style={{
+                                      backgroundColor: 'var(--bg-surface)',
+                                      borderColor: 'var(--border)',
+                                      color: 'var(--ink-muted)'
+                                    }}
+                                  >
+                                    Batal
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setConfirmingTaskId(null);
+                                      onToggleTaskDone(task.id);
+                                    }}
+                                    className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold text-white transition-transform active:scale-95"
+                                    style={{ backgroundColor: 'var(--accent)' }}
+                                  >
+                                    <Check className="h-3 w-3" />
+                                    <span>Selesai</span>
+                                  </button>
+                                </div>
+                              </div>
+                            </motion.div>
                           )}
-
-                          <span
-                            className={`t-pill num ${
-                              due.tone === 'urgent'
-                                ? 't-pill-urgent'
-                                : due.tone === 'soon'
-                                  ? 't-pill-accent'
-                                  : 't-pill-neutral'
-                            }`}
-                          >
-                            {due.text}
-                          </span>
-                        </div>
+                        </AnimatePresence>
                       </motion.div>
                     );
                   })}
@@ -1061,7 +1231,7 @@ export function HomeView({
                                   ? 'var(--ok-soft)'
                                   : isPartial
                                     ? 'var(--warn-soft)'
-                                    : 'var(--bg-canvas)',
+                                    : 'var(--bg-subtle)',
                                 borderColor: isFull || isPartial ? 'transparent' : 'var(--border)',
                                 color: isFull
                                   ? 'var(--ok-ink)'

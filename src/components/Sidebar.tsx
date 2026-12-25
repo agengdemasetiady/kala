@@ -15,8 +15,7 @@ import {
   PinOff,
   Plus,
   Search,
-  Trash2,
-  X
+  Trash2
 } from 'lucide-react';
 import { AnimatedNavIcon } from './AnimatedNavIcon';
 import { CharacterAvatar } from './CharacterAvatar';
@@ -47,6 +46,7 @@ interface SidebarProps {
   onSelectCourse: (courseId: string) => void;
   onAddCourse: (course: Omit<Course, 'id'>) => void;
   onDeleteCourse: (courseId: string) => void;
+  onOpenCourseManager?: () => void;
   onOpenTask: (taskId: string) => void;
   onToggleTaskPin: (taskId: string) => void;
   onOpenNote: (noteId: string) => void;
@@ -81,6 +81,7 @@ export function Sidebar({
   onSelectCourse,
   onAddCourse,
   onDeleteCourse,
+  onOpenCourseManager,
   onOpenTask,
   onToggleTaskPin,
   onOpenNote,
@@ -527,18 +528,23 @@ export function Sidebar({
                         <button
                           type="button"
                           onClick={() => {
-                            setAddingCourseOpen((o) => !o);
-                            setCoursePickerOpen(false);
+                            if (onOpenCourseManager) {
+                              onOpenCourseManager();
+                            } else {
+                              setAddingCourseOpen((o) => !o);
+                              setCoursePickerOpen(false);
+                            }
                           }}
-                          aria-label="Tambah mata kuliah baru"
-                          title="Tambah mata kuliah baru"
-                          className="hover-row inline-flex h-5.5 w-5.5 items-center justify-center rounded-md transition-colors"
+                          aria-label="Tambah atau kelola mata kuliah"
+                          title="Tambah atau kelola mata kuliah"
+                          className="inline-flex h-5.5 items-center gap-0.5 rounded-full px-2 text-[11px] font-semibold transition-transform active:scale-95"
                           style={{
-                            backgroundColor: addingCourseOpen ? 'var(--accent-soft)' : undefined,
-                            color: addingCourseOpen ? 'var(--accent-ink)' : 'var(--ink-muted)'
+                            backgroundColor: 'var(--accent-soft)',
+                            color: 'var(--accent-ink)'
                           }}
                         >
-                          {addingCourseOpen ? <X className="h-3 w-3" /> : <Plus className="h-3.5 w-3.5" />}
+                          <Plus className="h-3 w-3" />
+                          <span>Matkul</span>
                         </button>
                       </div>
                     </div>

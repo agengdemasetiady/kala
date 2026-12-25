@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
+  AlertCircle,
   Check,
   Coins,
   Copy,
@@ -68,6 +69,8 @@ export function PatunganView({
   const [totalAmount, setTotalAmount] = useState('60000');
   const [membersRaw, setMembersRaw] = useState('Adi, Bima, Citra, Dimas');
   const [customShares, setCustomShares] = useState<Record<string, number>>({});
+  const [formError, setFormError] = useState('');
+  const [shakeTick, setShakeTick] = useState(0);
 
   useEffect(() => {
     if (externalOpenNew) {
@@ -85,11 +88,13 @@ export function PatunganView({
     setTotalAmount('60000');
     setMembersRaw('Adi, Bima, Citra, Dimas');
     setCustomShares({});
+    setFormError('');
     setModalOpen(true);
   };
 
   const openEditModal = (item: PatunganItem) => {
     setEditingPatunganId(item.id);
+    setFormError('');
     setTitle(item.title);
     setHolder(item.holder);
     setPaymentMethod(item.paymentMethod || '');
@@ -127,7 +132,21 @@ export function PatunganView({
 
   const handleSavePatungan = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim() || parsedNames.length === 0) return;
+    if (!title.trim()) {
+      setFormError('Isi keperluan patungan terlebih dahulu.');
+      setShakeTick((t) => t + 1);
+      return;
+    }
+    if (!holder.trim()) {
+      setFormError('Isi nama bendahara atau penerima transfer.');
+      setShakeTick((t) => t + 1);
+      return;
+    }
+    if (parsedNames.length === 0) {
+      setFormError('Masukkan minimal 1 nama anggota patungan.');
+      setShakeTick((t) => t + 1);
+      return;
+    }
 
     const existingItem = editingPatunganId
       ? patungan.find((p) => p.id === editingPatunganId)
@@ -584,40 +603,68 @@ export function PatunganView({
           </div>
         }
       >
-        <form id="patungan-create-form" onSubmit={handleSavePatungan} className="space-y-4">
+        <motion.form
+          key={`pat-form-${shakeTick}`}
+          id="patungan-create-form"
+          noValidate
+          onSubmit={handleSavePatungan}
+          animate={shakeTick > 0 && !reduceMotion ? { x: [0, -5, 5, -3, 3, 0] } : { x: 0 }}
+          transition={{ duration: 0.25 }}
+          className="space-y-3.5"
+        >
+          <AnimatePresence initial={false}>
+            {formError && (
+              <motion.div
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -3 }}
+                transition={{ duration: 0.14 }}
+                className="flex items-center gap-2 rounded-xl px-3 py-2 text-[12px] font-medium"
+                style={{ backgroundColor: 'var(--urgent-soft)', color: 'var(--urgent)' }}
+              >
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                <span>{formError}</span>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
           <div>
-            <label htmlFor="pat-title" className="mb-1 block text-[13px] font-medium">
+            <label htmlFor="pat-title" className="mb-1 block text-[12.5px] font-medium">
               Keperluan patungan
             </label>
             <input
               id="pat-title"
               type="text"
-              required
               value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              onChange={(e) => {
+                setTitle(e.target.value);
+                if (formError) setFormError('');
+              }}
               placeholder="Contoh: Cetak & Jilid Laporan Praktikum Fisika"
-              className="t-input w-full"
+              className={`t-input w-full ${formError && !title.trim() ? 't-input-error' : ''}`}
             />
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label htmlFor="pat-holder" className="mb-1 block text-[13px] font-medium">
+              <label htmlFor="pat-holder" className="mb-1 block text-[12.5px] font-medium">
                 Bendahara / Penerima
               </label>
               <input
                 id="pat-holder"
                 type="text"
-                required
                 value={holder}
-                onChange={(e) => setHolder(e.target.value)}
+                onChange={(e) => {
+                  setHolder(e.target.value);
+                  if (formError) setFormError('');
+                }}
                 placeholder="Nama penerima transfer"
-                className="t-input w-full"
+                className={`t-input w-full ${formError && !holder.trim() ? 't-input-error' : ''}`}
               />
             </div>
 
             <div>
-              <label htmlFor="pat-pay" className="mb-1 block text-[13px] font-medium">
+              <label htmlFor="pat-pay" className="mb-1 block text-[12.5px] font-medium">
                 Rekening / E-Wallet
               </label>
               <input
@@ -632,7 +679,7 @@ export function PatunganView({
           </div>
 
           <div className="space-y-1.5">
-            <span className="block text-[13px] font-medium">Cara pembagian biaya</span>
+            <span className="block text-[12.5px] font-medium">Cara pembagian biaya</span>
             <SegmentedControl
               id="patungan-split-mode"
               ariaLabel="Cara bagi biaya"
@@ -648,7 +695,7 @@ export function PatunganView({
 
           {splitMode === 'equal' && (
             <div>
-              <label htmlFor="pat-total" className="mb-1 block text-[13px] font-medium">
+              <label htmlFor="pat-total" className="mb-1 block text-[12.5px] font-medium">
                 Total seluruh biaya (Rp)
               </label>
               <input
@@ -657,26 +704,30 @@ export function PatunganView({
                 inputMode="numeric"
                 min={500}
                 step={500}
-                required
                 value={totalAmount}
-                onChange={(e) => setTotalAmount(e.target.value)}
+                onChange={(e) => {
+                  setTotalAmount(e.target.value);
+                  if (formError) setFormError('');
+                }}
                 className="t-input num w-full"
               />
             </div>
           )}
 
           <div>
-            <label htmlFor="pat-members" className="mb-1 block text-[13px] font-medium">
+            <label htmlFor="pat-members" className="mb-1 block text-[12.5px] font-medium">
               Daftar nama anggota (pisahkan dengan koma)
             </label>
             <input
               id="pat-members"
               type="text"
-              required
               value={membersRaw}
-              onChange={(e) => setMembersRaw(e.target.value)}
+              onChange={(e) => {
+                setMembersRaw(e.target.value);
+                if (formError) setFormError('');
+              }}
               placeholder="Adi, Bima, Citra, Dimas"
-              className="t-input w-full"
+              className={`t-input w-full ${formError && parsedNames.length === 0 ? 't-input-error' : ''}`}
             />
           </div>
 
@@ -734,7 +785,7 @@ export function PatunganView({
               ))}
             </div>
           )}
-        </form>
+        </motion.form>
       </ResponsiveSheet>
     </div>
   );

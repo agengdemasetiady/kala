@@ -53,8 +53,8 @@ export function PinContextMenu({
 
   if (typeof document === 'undefined') return null;
 
-  const menuW = 216;
-  const menuH = menu ? menu.items.length * 36 + (menu.title ? 34 : 12) : 140;
+  const menuW = 200;
+  const menuH = menu ? menu.items.length * 34 + (menu.title ? 32 : 12) : 132;
   const clampedX = menu
     ? Math.max(10, Math.min(menu.x, window.innerWidth - menuW - 10))
     : 0;
@@ -105,7 +105,7 @@ export function PinContextMenu({
                   item.onSelect();
                   onClose();
                 }}
-                className="hover-row flex w-full items-center gap-2.5 rounded-[8px] px-2.5 py-1.5 text-left text-[13px] font-medium transition-colors"
+                className="hover-row flex w-full items-center gap-2 rounded-[8px] px-2.5 py-1.5 text-left text-[12px] font-medium transition-colors"
                 style={{
                   color: item.danger ? 'var(--urgent)' : 'var(--ink)'
                 }}

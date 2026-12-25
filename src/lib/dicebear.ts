@@ -377,14 +377,18 @@ export function buildSeededClassmateConfig(
 ): DiceBearAvatarConfig {
   let hash = 0;
   for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
-  const styles: DiceBearStyleId[] = ['adventurer', 'avataaars', 'personas'];
-  const bgs = BACKGROUND_PRESETS.slice(0, 7);
+  // Use a single cohesive, bright cartoon illustration family + warm natural skin tones
+  // so every member in Patungan looks visually synchronized and equally bright.
+  const bgs = ['e3f2ee', 'eaf2e8', 'e6eef8', 'f4ece1', 'efe9f6', 'fde2e4', 'fef3c7'];
+  const warmSkins = ['f2d3b1', 'ecad80', 'f2d3b1', 'd08b5b'];
   return {
-    style: styles[hash % styles.length],
+    style: 'adventurer',
     seed: name,
     shape,
-    backgroundColor: bgs[hash % bgs.length].hex,
+    backgroundColor: bgs[hash % bgs.length],
     flip: false,
-    overrides: {}
+    overrides: {
+      skinColor: warmSkins[(hash >>> 3) % warmSkins.length]
+    }
   };
 }

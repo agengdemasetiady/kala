@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { CircleDot, ExternalLink, FileText, Flame, Link2, Minus, Plus, Timer, Trash2, UploadCloud } from 'lucide-react';
+import { AlertCircle, CircleDot, ExternalLink, FileText, Flame, Link2, Minus, Plus, Timer, Trash2, UploadCloud } from 'lucide-react';
 import { toast } from 'sonner';
 import { CustomDatePicker, CustomTimePicker } from './CustomDateTimePicker';
 import { CustomSelect } from './CustomSelect';
@@ -25,6 +25,7 @@ interface TaskInspectorProps {
   onDelete: (id: string) => void;
   onStartFocus: (taskId: string) => void;
   onOpenAuth?: () => void;
+  onOpenCourseManager?: () => void;
 }
 
 export function TaskInspector({
@@ -41,7 +42,8 @@ export function TaskInspector({
   onUpdate,
   onDelete,
   onStartFocus,
-  onOpenAuth
+  onOpenAuth,
+  onOpenCourseManager
 }: TaskInspectorProps) {
   const reduceMotion = useReducedMotion();
   const isEditing = Boolean(task);
@@ -64,6 +66,9 @@ export function TaskInspector({
   const [newLinkLabel, setNewLinkLabel] = useState('');
   const [newLinkUrl, setNewLinkUrl] = useState('');
   const [uploadingFile, setUploadingFile] = useState(false);
+  const [titleError, setTitleError] = useState('');
+  const [shakeTick, setShakeTick] = useState(0);
+  const titleInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -94,6 +99,7 @@ export function TaskInspector({
     setNewSubtaskText('');
     setNewLinkLabel('');
     setNewLinkUrl('');
+    setTitleError('');
   }, [open, task?.id, presetDate, presetCourseId, courses, todayIso]);
 
   const syncSubtasks = (next: Subtask[]) => {
@@ -113,7 +119,12 @@ export function TaskInspector({
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = title.trim();
-    if (!trimmed) return;
+    if (!trimmed) {
+      setTitleError('Isi judul tugas terlebih dahulu sebelum menyimpan');
+      setShakeTick((t) => t + 1);
+      titleInputRef.current?.focus();
+      return;
+    }
 
     let finalAttachments = attachments;
     if (newLinkUrl.trim()) {
@@ -353,26 +364,61 @@ export function TaskInspector({
         </div>
       }
     >
-      <form id="task-inspector-form" onSubmit={handleSave} className="space-y-4">
-        <div>
-          <label htmlFor="ti-title" className="mb-1.5 block text-[13px] font-medium">
+      <form id="task-inspector-form" noValidate onSubmit={handleSave} className="space-y-4">
+        <motion.div
+          key={`ti-title-wrap-${shakeTick}`}
+          animate={shakeTick > 0 && !reduceMotion ? { x: [0, -5, 5, -3, 3, 0] } : { x: 0 }}
+          transition={{ duration: 0.25 }}
+        >
+          <label htmlFor="ti-title" className="mb-1.5 block text-[12.5px] font-medium">
             Judul tugas
           </label>
           <input
+            ref={titleInputRef}
             id="ti-title"
             type="text"
-            required
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={(e) => {
+              setTitle(e.target.value);
+              if (titleError) setTitleError('');
+            }}
             placeholder="Contoh: Laporan Praktikum Algoritma Modul 5"
-            className="t-input w-full"
+            className={`t-input w-full ${titleError ? 't-input-error' : ''}`}
           />
-        </div>
+          <AnimatePresence initial={false}>
+            {titleError && (
+              <motion.div
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -3 }}
+                transition={{ duration: 0.14 }}
+                className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11.5px] font-medium"
+                style={{ backgroundColor: 'var(--urgent-soft)', color: 'var(--urgent)' }}
+              >
+                <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+                <span>{titleError}</span>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </motion.div>
 
         {/* Custom Styled Dropdowns for Course & Status */}
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
-            <span className="mb-1.5 block text-[13px] font-medium">Mata kuliah</span>
+            <div className="mb-1.5 flex items-center justify-between gap-2">
+              <span className="text-[12.5px] font-medium">Mata kuliah</span>
+              {onOpenCourseManager && (
+                <button
+                  type="button"
+                  onClick={onOpenCourseManager}
+                  className="inline-flex items-center gap-0.5 text-[11.5px] font-semibold hover:underline"
+                  style={{ color: 'var(--accent-ink)' }}
+                >
+                  <Plus className="h-3 w-3" />
+                  <span>Matkul baru</span>
+                </button>
+              )}
+            </div>
             <CustomSelect
               ariaLabel="Pilih mata kuliah tugas"
               value={courseId}
@@ -384,6 +430,14 @@ export function TaskInspector({
                 color: c.color,
                 badge: `${c.sks} SKS`
               }))}
+              footerAction={
+                onOpenCourseManager
+                  ? {
+                      label: 'Tambah / Kelola Mata Kuliah',
+                      onClick: onOpenCourseManager
+                    }
+                  : undefined
+              }
             />
           </div>
 

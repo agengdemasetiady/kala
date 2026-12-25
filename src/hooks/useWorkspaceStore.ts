@@ -520,6 +520,14 @@ export function useWorkspaceStore() {
     toast.success('Mata kuliah ditambahkan', { description: course.name });
   }, []);
 
+  const updateCourse = useCallback((courseId: string, patch: Partial<Omit<Course, 'id'>>) => {
+    setState((prev) => ({
+      ...prev,
+      courses: prev.courses.map((c) => (c.id === courseId ? { ...c, ...patch } : c))
+    }));
+    toast.success('Mata kuliah diperbarui');
+  }, []);
+
   const deleteCourse = useCallback(
     (courseId: string) => {
       if (state.courses.length <= 1) {
@@ -637,6 +645,7 @@ export function useWorkspaceStore() {
     updateProfile,
     updateNotifPrefs,
     addCourse,
+    updateCourse,
     deleteCourse,
     resetToSeed,
     clearToEmptyWorkspace,

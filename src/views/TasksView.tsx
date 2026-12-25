@@ -2,8 +2,10 @@ import { useMemo, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowRight,
+  Check,
   CheckSquare,
   Flame,
+  FolderPlus,
   GripVertical,
   Paperclip,
   Pin,
@@ -35,6 +37,7 @@ interface TasksViewProps {
   onToggleTaskPin: (taskId: string) => void;
   onMoveTaskStatus: (taskId: string, next: TaskStatus) => void;
   onStartFocus: (taskId: string) => void;
+  onOpenCourseManager?: () => void;
 }
 
 export function TasksView({
@@ -50,10 +53,12 @@ export function TasksView({
   onToggleTaskDone,
   onToggleTaskPin,
   onMoveTaskStatus,
-  onStartFocus
+  onStartFocus,
+  onOpenCourseManager
 }: TasksViewProps) {
   const reduceMotion = useReducedMotion();
   const [ctxMenu, setCtxMenu] = useState<ContextMenuState | null>(null);
+  const [confirmingTaskId, setConfirmingTaskId] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<'all' | TaskStatus>('all');
   const [priorityFilter, setPriorityFilter] = useState<'all' | TaskPriority>('all');
   const [mode, setMode] = useState<'list' | 'board'>('list');
@@ -125,6 +130,8 @@ export function TasksView({
         courses={courses}
         defaultCourseId={courseFilter}
         onAddTask={onAddTaskQuick}
+        onOpenNewTaskModal={onOpenNewTaskModal}
+        onOpenCourseManager={onOpenCourseManager}
       />
 
       {/* Filter Toolbar - Zero horizontal page overflow on 360px phones */}
@@ -161,7 +168,27 @@ export function TasksView({
                   badge: `${c.sks} SKS`
                 }))
               ]}
+              footerAction={
+                onOpenCourseManager
+                  ? {
+                      label: 'Tambah / Kelola Mata Kuliah',
+                      onClick: onOpenCourseManager
+                    }
+                  : undefined
+              }
             />
+
+            {onOpenCourseManager && (
+              <button
+                type="button"
+                onClick={onOpenCourseManager}
+                title="Tambah atau kelola mata kuliah"
+                className="t-pill t-pill-accent cursor-pointer transition-transform active:scale-95"
+              >
+                <FolderPlus className="h-3 w-3" />
+                <span>Matkul</span>
+              </button>
+            )}
 
             <CustomSelect
               ariaLabel="Filter prioritas"
@@ -292,31 +319,38 @@ export function TasksView({
                       });
                     }}
                     title="Klik kanan untuk menyematkan ke sidebar"
-                    className="hover-row group flex cursor-pointer items-start gap-3 px-3.5 py-3 transition-colors sm:items-center sm:px-4 sm:py-3.5"
+                    className="hover-row group cursor-pointer px-3.5 py-2.5 transition-colors sm:px-4 sm:py-3"
                     style={{ borderColor: 'var(--rule)' }}
                   >
-                    <div className="pt-0.5 sm:pt-0">
-                      <TaskCheckbox
-                        checked={isDone}
-                        onToggle={() => onToggleTaskDone(task.id)}
-                        label={`Ubah status selesai ${task.title}`}
-                      />
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-1.5">
-                        {task.pinned && (
-                          <Pin className="h-3 w-3 shrink-0" style={{ color: 'var(--accent)' }} />
-                        )}
-                        <span
-                          className="line-clamp-2 text-[13.5px] leading-snug font-medium sm:truncate sm:text-[14px]"
-                          style={{
-                            textDecoration: isDone ? 'line-through' : undefined,
-                            color: isDone ? 'var(--ink-muted)' : 'var(--ink)'
+                    <div className="flex items-start gap-2.5 sm:items-center sm:gap-3">
+                      <div className="pt-0.5 sm:pt-0">
+                        <TaskCheckbox
+                          checked={confirmingTaskId === task.id || isDone}
+                          onToggle={() => {
+                            if (isDone) {
+                              onToggleTaskDone(task.id);
+                            } else {
+                              setConfirmingTaskId((curr) => (curr === task.id ? null : task.id));
+                            }
                           }}
-                        >
-                          {task.title}
-                        </span>
+                          label={`Ubah status selesai ${task.title}`}
+                        />
+                      </div>
+
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          {task.pinned && (
+                            <Pin className="h-3 w-3 shrink-0" style={{ color: 'var(--accent)' }} />
+                          )}
+                          <span
+                            className="line-clamp-2 text-[13px] leading-snug font-medium sm:truncate sm:text-[13.5px]"
+                            style={{
+                              textDecoration: isDone ? 'line-through' : undefined,
+                              color: isDone ? 'var(--ink-muted)' : 'var(--ink)'
+                            }}
+                          >
+                            {task.title}
+                          </span>
                         {task.priority === 'high' && !isDone && (
                           <span title="Prioritas utama" className="shrink-0" style={{ color: 'var(--urgent)' }}>
                             <Flame className="h-3.5 w-3.5 fill-current" />
@@ -416,7 +450,7 @@ export function TasksView({
                       </button>
 
                       <span
-                        className="num min-w-[92px] text-right text-[12.5px] font-medium whitespace-nowrap"
+                        className="num min-w-[88px] text-right text-[12px] font-medium whitespace-nowrap"
                         style={{
                           color:
                             due.tone === 'urgent'
@@ -429,7 +463,67 @@ export function TasksView({
                         {due.text}
                       </span>
                     </div>
-                  </motion.div>
+                  </div>
+
+                  {/* Accidental-tap completion confirmation bar */}
+                  <AnimatePresence initial={false}>
+                    {confirmingTaskId === task.id && !isDone && (
+                      <motion.div
+                        initial={reduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={reduceMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+                        transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+                        onClick={(e) => e.stopPropagation()}
+                        className="overflow-hidden"
+                      >
+                        <div
+                          ref={(el) => {
+                            if (el) {
+                              window.setTimeout(() => {
+                                el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+                              }, 175);
+                            }
+                          }}
+                          className="mt-2 flex items-center justify-between gap-2 rounded-xl border px-3 py-1.5 text-[11.5px]"
+                          style={{
+                            scrollMarginBottom: '118px',
+                            backgroundColor: 'var(--accent-soft)',
+                            borderColor: 'var(--border)',
+                            color: 'var(--ink)'
+                          }}
+                        >
+                          <span className="font-medium">Tandai tugas ini selesai?</span>
+                          <div className="flex shrink-0 items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setConfirmingTaskId(null)}
+                              className="rounded-full border px-2.5 py-0.5 font-medium transition-transform active:scale-95"
+                              style={{
+                                backgroundColor: 'var(--bg-surface)',
+                                borderColor: 'var(--border)',
+                                color: 'var(--ink-muted)'
+                              }}
+                            >
+                              Batal
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setConfirmingTaskId(null);
+                                onToggleTaskDone(task.id);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-semibold text-white transition-transform active:scale-95"
+                              style={{ backgroundColor: 'var(--accent)' }}
+                            >
+                              <Check className="h-3 w-3" />
+                              <span>Selesai</span>
+                            </button>
+                          </div>
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </motion.div>
                 );
               })}
             </AnimatePresence>
