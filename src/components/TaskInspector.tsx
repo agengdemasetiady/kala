@@ -302,7 +302,7 @@ export function TaskInspector({
       }
       desktopVariant="drawer"
       footer={
-        <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center justify-between gap-2">
           {task ? (
             <div className="flex items-center gap-1.5">
               <button
@@ -311,7 +311,9 @@ export function TaskInspector({
                   onDelete(task.id);
                   onClose();
                 }}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-[12.5px] font-medium transition-all active:scale-95"
+                aria-label="Hapus tugas"
+                title="Hapus tugas"
+                className="inline-flex h-8.5 items-center gap-1.5 rounded-full border px-2.5 text-[12.5px] font-medium transition-all active:scale-95 sm:px-3"
                 style={{
                   color: 'var(--urgent)',
                   backgroundColor: 'var(--urgent-soft)',
@@ -319,7 +321,8 @@ export function TaskInspector({
                 }}
               >
                 <Trash2 className="h-3.5 w-3.5" />
-                <span>Hapus tugas</span>
+                <span className="hidden sm:inline">Hapus tugas</span>
+                <span className="sm:hidden">Hapus</span>
               </button>
               {task.status !== 'done' && (
                 <button
@@ -328,10 +331,10 @@ export function TaskInspector({
                     onStartFocus(task.id);
                     onClose();
                   }}
-                  className="t-btn t-btn-secondary t-btn-sm"
+                  className="t-btn t-btn-secondary t-btn-sm !h-8.5 !px-2.5"
                 >
                   <Timer className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
-                  <span>Fokus 25m</span>
+                  <span>25m</span>
                 </button>
               )}
             </div>
@@ -339,12 +342,12 @@ export function TaskInspector({
             <span />
           )}
 
-          <div className="flex items-center gap-2">
-            <button type="button" onClick={onClose} className="t-btn t-btn-secondary t-btn-sm">
+          <div className="ml-auto flex items-center gap-2">
+            <button type="button" onClick={onClose} className="t-btn t-btn-secondary t-btn-sm !h-8.5">
               Batal
             </button>
-            <button type="submit" form="task-inspector-form" className="t-btn t-btn-primary t-btn-sm">
-              {isEditing ? 'Simpan perubahan' : 'Simpan tugas'}
+            <button type="submit" form="task-inspector-form" className="t-btn t-btn-primary t-btn-sm !h-8.5">
+              {isEditing ? 'Simpan' : 'Simpan tugas'}
             </button>
           </div>
         </div>
@@ -546,11 +549,11 @@ export function TaskInspector({
           className="rounded-xl border p-3.5"
           style={{ borderColor: 'var(--border)', backgroundColor: 'var(--bg-canvas)' }}
         >
-          <div className="mb-2 flex items-center justify-between">
-            <span className="text-[13px] font-medium">Tempat menaruh dokumen / tautan tugas</span>
-            <span className="text-[11.5px]" style={{ color: 'var(--ink-faint)' }}>
-              Drive, Docs, LMS, atau GitHub
-            </span>
+          <div className="mb-2.5">
+            <div className="text-[13px] font-medium">Tempat menaruh dokumen / tautan tugas</div>
+            <div className="mt-0.5 text-[11.5px]" style={{ color: 'var(--ink-faint)' }}>
+              Tempel link Drive, Docs, LMS, GitHub, atau unggah file di bawah
+            </div>
           </div>
 
           <AnimatePresence initial={false}>

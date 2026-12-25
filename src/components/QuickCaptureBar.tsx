@@ -62,7 +62,7 @@ export function QuickCaptureBar({
           value={text}
           onChange={(e) => setText(e.target.value)}
           enterKeyHint="done"
-          placeholder="Ketik tugas cepat... (mis. Kuis Algo besok 10:00)"
+          placeholder="Tambah tugas cepat..."
           aria-label="Tambah tugas cepat"
           className="inline-seamless-input min-w-0 flex-1 bg-transparent py-0.5 text-[14px]"
         />

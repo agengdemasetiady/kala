@@ -151,15 +151,25 @@ function KalaSvg({
     </g>
   );
 
+  const svgWidth = Math.round(height * (isMarkOnly ? 1 : 512 / 168));
+
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
       viewBox={isMarkOnly ? '0 0 420 420' : '0 0 512 168'}
-      style={{ height, width: 'auto', overflow: 'visible', display: 'block' }}
+      width={svgWidth}
+      height={height}
+      style={{
+        width: svgWidth,
+        height,
+        overflow: 'visible',
+        display: 'block',
+        flexShrink: 0
+      }}
       fill="none"
       role="img"
       aria-label={variant === 'loader' ? 'Memuat Kala' : 'Kala'}
-      className={`${s} select-none ${className}`}
+      className={`${s} shrink-0 select-none ${className}`}
     >
       <style>{scopedCss}</style>
       <defs>

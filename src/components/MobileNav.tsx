@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from 'motion/react';
-import { Compass, LogIn, Plus, Search, Settings } from 'lucide-react';
+import { LogIn, Search, Settings } from 'lucide-react';
 import { AnimatedNavIcon } from './AnimatedNavIcon';
 import { CharacterAvatar } from './CharacterAvatar';
 import { KalaLogo } from './kala/KalaLogo';
@@ -13,7 +13,6 @@ interface MobileNavProps {
   pendingTaskCount: number;
   unpaidPeopleCount: number;
   profile: UserProfile;
-  isDemoMode?: boolean;
   themeMode: ThemeMode;
   resolvedTheme: 'light' | 'dark';
   lightPreset: LightPresetId;
@@ -24,10 +23,9 @@ interface MobileNavProps {
   onChangeDarkPreset: (preset: DarkPresetId) => void;
   onChangeAccentPreset: (accent: AccentPresetId) => void;
   onOpenPalette: () => void;
-  onOpenNewTask: () => void;
   onOpenSettings: () => void;
   onOpenAuth: () => void;
-  onNavigateLanding: () => void;
+  onBrandClick: () => void;
 }
 
 const VIEW_TITLES: Record<ViewId, string> = {
@@ -42,7 +40,6 @@ export function MobileTopBar({
   activeView,
   onNavigate,
   profile,
-  isDemoMode = false,
   themeMode,
   resolvedTheme,
   lightPreset,
@@ -53,78 +50,57 @@ export function MobileTopBar({
   onChangeDarkPreset,
   onChangeAccentPreset,
   onOpenPalette,
-  onOpenNewTask,
   onOpenSettings,
   onOpenAuth,
-  onNavigateLanding
+  onBrandClick
 }: Omit<MobileNavProps, 'pendingTaskCount' | 'unpaidPeopleCount'>) {
-  const isDark = resolvedTheme === 'dark';
+  const isSquareAvatar = profile.dicebear?.shape === 'square';
 
   return (
     <header
-      className="pt-safe sticky top-0 z-30 border-b backdrop-blur-xl lg:hidden"
+      className="sticky top-0 z-30 border-b backdrop-blur-xl lg:hidden"
       style={{
-        backgroundColor: isDark ? 'rgba(7, 7, 8, 0.84)' : 'rgba(250, 249, 246, 0.86)',
+        paddingTop: 'env(safe-area-inset-top, 0px)',
+        backgroundColor: 'color-mix(in srgb, var(--bg-canvas) 88%, transparent)',
         borderColor: 'var(--border)'
       }}
     >
-      <div className="flex h-[52px] items-center justify-between gap-2 px-3.5">
-        {/* Left: Brand + Active View Title */}
-        <div className="flex min-w-0 items-center gap-2">
+      <div className="flex h-[52px] items-center justify-between gap-3 px-4">
+        {/* Left: Deterministic-width Brand or Subview Title */}
+        <div className="flex min-w-0 items-center gap-2.5">
           {activeView === 'home' ? (
             <button
               type="button"
-              onClick={onNavigateLanding}
-              aria-label="Kala - Halaman Utama"
-              className="inline-flex items-center overflow-visible transition-transform active:scale-95"
+              onClick={onBrandClick}
+              aria-label="Kala"
+              className="inline-flex shrink-0 items-center transition-transform active:scale-95"
             >
-              <KalaLogo playIntroOnce theme={resolvedTheme} height={24} />
+              <KalaLogo variant="navbar" theme={resolvedTheme} height={22} />
             </button>
           ) : (
             <div className="flex min-w-0 items-center gap-2">
               <button
                 type="button"
                 onClick={() => onNavigate('home')}
-                aria-label="Kala - Kembali ke Ringkasan"
-                className="inline-flex shrink-0 items-center overflow-visible transition-transform active:scale-95"
+                aria-label="Kembali ke Beranda"
+                className="inline-flex shrink-0 items-center transition-transform active:scale-95"
               >
                 <KalaLogo variant="navbar" iconOnly theme={resolvedTheme} height={22} />
               </button>
-              <span className="truncate text-[16.5px] font-semibold tracking-[-0.015em]">
+              <span className="truncate text-[16px] font-semibold tracking-[-0.015em]">
                 {VIEW_TITLES[activeView]}
               </span>
             </div>
           )}
-
-          {isDemoMode && !profile.isLoggedIn && (
-            <button
-              type="button"
-              onClick={onOpenAuth}
-              className="t-pill t-pill-warn !h-5 !px-1.5 !text-[10.5px]"
-              title="Mode Demo tidak menyimpan perubahan permanen. Masuk untuk menyimpan."
-            >
-              Demo
-            </button>
-          )}
         </div>
 
-        {/* Right: Clean Compact Action Cluster */}
-        <div className="flex shrink-0 items-center gap-1">
-          <button
-            type="button"
-            onClick={onNavigateLanding}
-            aria-label="Halaman Web Utama"
-            title="Lihat halaman web Kala"
-            className="t-btn t-btn-ghost t-btn-sm !h-8 !w-8 !p-0"
-          >
-            <Compass className="h-4 w-4" />
-          </button>
-
+        {/* Right: Uncluttered 4-item Action Cluster (Search, Theme, Settings, Profile/Masuk) */}
+        <div className="flex shrink-0 items-center gap-1.5">
           <button
             type="button"
             onClick={onOpenPalette}
             aria-label="Cari tugas atau perintah"
-            className="t-btn t-btn-ghost t-btn-sm !h-8 !w-8 !p-0"
+            className="t-btn t-btn-ghost t-btn-sm !h-8.5 !w-8.5 !p-0"
           >
             <Search className="h-4 w-4" />
           </button>
@@ -145,8 +121,8 @@ export function MobileTopBar({
           <button
             type="button"
             onClick={onOpenSettings}
-            aria-label="Pengaturan & Notifikasi"
-            className="t-btn t-btn-ghost t-btn-sm !h-8 !w-8 !p-0"
+            aria-label="Pengaturan"
+            className="t-btn t-btn-ghost t-btn-sm !h-8.5 !w-8.5 !p-0"
           >
             <Settings className="h-4 w-4" />
           </button>
@@ -156,13 +132,15 @@ export function MobileTopBar({
               type="button"
               onClick={onOpenAuth}
               aria-label="Profil akun"
-              className="ml-0.5 shrink-0 rounded-full transition-transform active:scale-95"
+              className={`ml-0.5 inline-flex aspect-square shrink-0 items-center justify-center transition-transform active:scale-95 ${
+                isSquareAvatar ? 'rounded-[8px]' : 'rounded-full'
+              }`}
             >
               <CharacterAvatar
                 dicebear={profile.dicebear}
                 name={profile.name}
-                size={28}
-                className="ring-1 ring-[var(--accent)]"
+                size={30}
+                className="ring-1 ring-[var(--border)]"
               />
             </button>
           ) : (
@@ -170,22 +148,12 @@ export function MobileTopBar({
               type="button"
               onClick={onOpenAuth}
               aria-label="Masuk akun"
-              className="t-btn t-btn-secondary t-btn-sm ml-0.5 !h-7.5 !px-2.5 !text-[12px]"
+              className="t-btn t-btn-primary t-btn-sm ml-0.5 !h-8 !px-3 !text-[12px]"
             >
-              <LogIn className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
+              <LogIn className="h-3.5 w-3.5" />
               <span>Masuk</span>
             </button>
           )}
-
-          <button
-            type="button"
-            onClick={onOpenNewTask}
-            aria-label="Tambah tugas baru"
-            className="t-btn t-btn-primary t-btn-sm ml-0.5 !h-7.5 !w-7.5 !p-0 sm:!w-auto sm:!px-2.5"
-          >
-            <Plus className="h-4 w-4" />
-            <span className="hidden sm:inline">Tugas</span>
-          </button>
         </div>
       </div>
     </header>
@@ -194,8 +162,7 @@ export function MobileTopBar({
 
 /**
  * iPhone-inspired Translucent Floating Bottom Capsule Dock.
- * Floats cleanly above the home indicator with backdrop vibrancy, spring active pill,
- * and subtle scroll gradient mask underneath so content glides behind it.
+ * Positioned closer to the bottom safe edge so it feels grounded and never steals screen height.
  */
 export function MobileBottomNav({
   activeView,
@@ -224,28 +191,27 @@ export function MobileBottomNav({
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-30 lg:hidden">
-      {/* Soft scroll fade mask underneath floating capsule */}
+      {/* Subtle compact bottom fade mask */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 h-20"
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-12"
         style={{
-          background: isDark
-            ? 'linear-gradient(to top, rgba(7, 7, 8, 0.92) 10%, rgba(7, 7, 8, 0) 100%)'
-            : 'linear-gradient(to top, rgba(250, 249, 246, 0.92) 10%, rgba(250, 249, 246, 0) 100%)'
+          background:
+            'linear-gradient(to top, color-mix(in srgb, var(--bg-canvas) 82%, transparent) 0%, transparent 100%)'
         }}
       />
 
       <nav
         aria-label="Navigasi utama ponsel"
-        className="relative mx-auto max-w-[404px] px-3.5"
+        className="relative mx-auto max-w-[396px] px-3"
         style={{
-          paddingBottom: 'max(0.65rem, calc(env(safe-area-inset-bottom, 0px) + 0.35rem))'
+          paddingBottom: 'max(0.35rem, calc(env(safe-area-inset-bottom, 0px) + 0.2rem))'
         }}
       >
         <div
-          className="ios-glass-dock pointer-events-auto grid grid-cols-5 items-center gap-0.5 rounded-[26px] border p-1.5 backdrop-blur-2xl"
+          className="ios-glass-dock pointer-events-auto grid grid-cols-5 items-center gap-0.5 rounded-[24px] border p-1 backdrop-blur-2xl"
           style={{
-            backgroundColor: isDark ? 'rgba(18, 18, 22, 0.82)' : 'rgba(255, 255, 255, 0.86)',
+            backgroundColor: isDark ? 'rgba(18, 18, 22, 0.84)' : 'rgba(255, 255, 255, 0.88)',
             borderColor: isDark ? 'rgba(255, 255, 255, 0.11)' : 'rgba(24, 25, 23, 0.1)',
             boxShadow: 'var(--shadow-dock)'
           }}
@@ -258,7 +224,7 @@ export function MobileBottomNav({
                 type="button"
                 onClick={() => onNavigate(tab.id)}
                 aria-current={active ? 'page' : undefined}
-                className="relative flex h-[48px] flex-col items-center justify-center gap-0.5 rounded-[20px] px-1 text-[10.5px] transition-transform duration-100 active:scale-95"
+                className="relative flex h-[45px] flex-col items-center justify-center gap-0.5 rounded-[19px] px-1 text-[10px] transition-transform duration-100 active:scale-95"
                 style={{
                   color: active ? 'var(--ink)' : 'var(--ink-muted)',
                   fontWeight: active ? 600 : 500
@@ -270,12 +236,12 @@ export function MobileBottomNav({
                     transition={
                       reduceMotion
                         ? { duration: 0 }
-                        : { type: 'spring', duration: 0.34, bounce: 0.14 }
+                        : { type: 'spring', duration: 0.32, bounce: 0.12 }
                     }
-                    className="absolute inset-0 -z-10 rounded-[20px] border"
+                    className="absolute inset-0 -z-10 rounded-[19px] border"
                     style={{
                       backgroundColor: isDark ? 'rgba(255, 255, 255, 0.09)' : 'var(--bg-subtle)',
-                      borderColor: isDark ? 'rgba(255, 255, 255, 0.09)' : 'var(--border)'
+                      borderColor: isDark ? 'rgba(255, 255, 255, 0.08)' : 'var(--border)'
                     }}
                   />
                 )}
@@ -284,10 +250,10 @@ export function MobileBottomNav({
                   className="relative flex items-center justify-center"
                   style={{ color: active ? 'var(--accent)' : 'var(--ink-muted)' }}
                 >
-                  <AnimatedNavIcon kind={tab.kind} active={active} className="h-[18px] w-[18px]" />
+                  <AnimatedNavIcon kind={tab.kind} active={active} className="h-[17px] w-[17px]" />
                   {typeof tab.badge === 'number' && tab.badge > 0 && (
                     <span
-                      className="num absolute -top-1.5 -right-3 inline-flex h-[15px] min-w-[15px] items-center justify-center rounded-full px-1 text-[9.5px] font-bold"
+                      className="num absolute -top-1.5 -right-2.5 inline-flex h-[14px] min-w-[14px] items-center justify-center rounded-full px-1 text-[9px] font-bold"
                       style={{
                         backgroundColor: 'var(--accent)',
                         color: isDark ? '#070708' : '#FFFFFF'

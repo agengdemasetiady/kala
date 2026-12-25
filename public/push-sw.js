@@ -1,7 +1,9 @@
 // Kala Service Worker Push & OS Notification Click Handler
+// Uses calm, non-abusive notification options (renotify: false, silent-friendly)
+// so Chrome Android never flags notifications as spam.
 self.addEventListener('push', (event) => {
   let payload = {
-    title: 'Pengingat Tenggat Kala',
+    title: 'Pengingat Tugas Kala',
     body: 'Ada tugas kuliah yang mendekati batas pengumpulan.',
     url: '/#ruang-kerja',
     tag: 'kala-deadline'
@@ -22,8 +24,7 @@ self.addEventListener('push', (event) => {
       icon: '/pwa-192.svg',
       badge: '/favicon.svg',
       tag: payload.tag || 'kala-deadline',
-      renotify: true,
-      vibrate: [160, 80, 160],
+      renotify: false,
       data: {
         url: payload.url || '/#ruang-kerja',
         taskId: payload.taskId || null

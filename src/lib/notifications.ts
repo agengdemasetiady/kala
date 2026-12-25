@@ -2,6 +2,7 @@ import type { ClassSession, NotifPrefs, TaskItem } from '../types';
 import { getDayIndexMon0, getTodayIso } from './format';
 
 const FIRED_NOTIFS_KEY = 'kala_fired_notifs_v1';
+let lastManualOsPushTs = 0;
 
 function getFiredMap(): Record<string, number> {
   try {
@@ -61,12 +62,22 @@ export async function sendNativeDeviceNotification(opts: {
   body: string;
   tag?: string;
   taskId?: string;
+  isManualTest?: boolean;
 }): Promise<boolean> {
   if (typeof window === 'undefined' || !('Notification' in window)) {
     return false;
   }
   if (Notification.permission !== 'granted') {
     return false;
+  }
+
+  // Rate-limit manual browser OS test pushes (15s cooldown) so Chrome Android never flags origin as spam
+  const now = Date.now();
+  if (opts.isManualTest && now - lastManualOsPushTs < 15_000) {
+    return false;
+  }
+  if (opts.isManualTest) {
+    lastManualOsPushTs = now;
   }
 
   const tag = opts.tag || 'kala-deadline';
@@ -80,12 +91,11 @@ export async function sendNativeDeviceNotification(opts: {
           icon: '/pwa-192.svg',
           badge: '/favicon.svg',
           tag,
-          vibrate: [160, 80, 160],
           data: {
             url: '/#ruang-kerja',
             taskId: opts.taskId || null
           }
-        } as NotificationOptions);
+        });
         return true;
       }
     }

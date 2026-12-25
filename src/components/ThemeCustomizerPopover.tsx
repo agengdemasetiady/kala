@@ -38,7 +38,11 @@ export function ThemeCustomizerPopover({
   align = 'left'
 }: ThemeCustomizerPopoverProps) {
   const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ top: number; left: number }>({ top: 52, left: 16 });
+  const [pos, setPos] = useState<{ top: number; left: number; width: number }>({
+    top: 52,
+    left: 12,
+    width: 320
+  });
   const btnRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const reduceMotion = useReducedMotion();
@@ -47,12 +51,12 @@ export function ThemeCustomizerPopover({
     const btn = btnRef.current;
     if (!btn) return;
     const rect = btn.getBoundingClientRect();
-    const panelWidth = 302;
     const margin = 12;
+    const panelWidth = Math.min(324, window.innerWidth - margin * 2);
     let left = align === 'right' ? rect.right - panelWidth : rect.left;
     left = Math.max(margin, Math.min(left, window.innerWidth - panelWidth - margin));
     const top = rect.bottom + 8;
-    setPos({ top, left });
+    setPos({ top, left, width: panelWidth });
   }, [align]);
 
   useLayoutEffect(() => {
@@ -124,7 +128,7 @@ export function ThemeCustomizerPopover({
                   position: 'fixed',
                   top: pos.top,
                   left: pos.left,
-                  width: 302,
+                  width: pos.width,
                   zIndex: 95,
                   backgroundColor: 'var(--bg-elevated)',
                   borderColor: 'var(--border)',
@@ -185,7 +189,7 @@ export function ThemeCustomizerPopover({
                             key={preset.id}
                             type="button"
                             onClick={() => onChangeDarkPreset(preset.id)}
-                            className="flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition-[border-color,transform] duration-150 active:scale-[0.98]"
+                            className="flex items-center gap-1.5 rounded-xl border px-2.5 py-2 text-left transition-[border-color,transform] duration-150 active:scale-[0.98]"
                             style={{
                               backgroundColor: preset.surface,
                               borderColor: active ? 'var(--accent)' : preset.border,
@@ -193,14 +197,14 @@ export function ThemeCustomizerPopover({
                             }}
                           >
                             <span
-                              className="flex h-4.5 w-4.5 shrink-0 overflow-hidden rounded-full border"
+                              className="flex h-4 w-4 shrink-0 overflow-hidden rounded-full border"
                               style={{ borderColor: preset.control }}
                             >
                               <span className="h-full w-1/2" style={{ backgroundColor: preset.canvas }} />
                               <span className="h-full w-1/2" style={{ backgroundColor: preset.subtle }} />
                             </span>
                             <span
-                              className="min-w-0 flex-1 truncate text-[12px] font-medium"
+                              className="min-w-0 flex-1 truncate text-[11.5px] font-medium"
                               style={{ color: preset.ink }}
                             >
                               {preset.label}
@@ -221,7 +225,7 @@ export function ThemeCustomizerPopover({
                             key={preset.id}
                             type="button"
                             onClick={() => onChangeLightPreset(preset.id)}
-                            className="flex items-center gap-2 rounded-xl border px-2.5 py-2 text-left transition-[border-color,transform] duration-150 active:scale-[0.98]"
+                            className="flex items-center gap-1.5 rounded-xl border px-2.5 py-2 text-left transition-[border-color,transform] duration-150 active:scale-[0.98]"
                             style={{
                               backgroundColor: preset.canvas,
                               borderColor: active ? 'var(--accent)' : preset.border,
@@ -229,13 +233,13 @@ export function ThemeCustomizerPopover({
                             }}
                           >
                             <span
-                              className="flex h-4.5 w-4.5 shrink-0 overflow-hidden rounded-full border"
+                              className="flex h-4 w-4 shrink-0 overflow-hidden rounded-full border"
                               style={{ borderColor: preset.control }}
                             >
                               <span className="h-full w-1/2" style={{ backgroundColor: preset.sidebar }} />
                               <span className="h-full w-1/2" style={{ backgroundColor: preset.surface }} />
                             </span>
-                            <span className="min-w-0 flex-1 truncate text-[12px] font-medium text-[#181917]">
+                            <span className="min-w-0 flex-1 truncate text-[11.5px] font-medium text-[#181917]">
                               {preset.label}
                             </span>
                             {active && (

@@ -7,12 +7,14 @@ export interface BackendConfig {
   turnstileSiteKey: string | null;
   googleOAuthEnabled: boolean;
   authConfigured: boolean;
+  emailDeliveryConfigured?: boolean;
 }
 
 export interface AuthUser {
   id: string;
   name: string;
   email: string;
+  emailVerified?: boolean;
   image?: string | null;
 }
 
@@ -158,6 +160,91 @@ export async function signOutAccount(): Promise<boolean> {
     return res.ok;
   } catch {
     return false;
+  }
+}
+
+export async function requestPasswordResetEmail(payload: {
+  email: string;
+  turnstileToken?: string;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (payload.turnstileToken) {
+      headers['x-turnstile-token'] = payload.turnstileToken;
+    }
+    const res = await fetch('/api/auth/request-password-reset', {
+      method: 'POST',
+      credentials: 'include',
+      headers,
+      body: JSON.stringify({
+        email: payload.email,
+        redirectTo: `${window.location.origin}/`,
+        'cf-turnstile-response': payload.turnstileToken || undefined
+      })
+    });
+    if (!res.ok) {
+      return {
+        ok: false,
+        error: await parseErrorMessage(res, 'Gagal mengirim tautan reset kata sandi.')
+      };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'Tidak dapat terhubung ke server Kala.' };
+  }
+}
+
+export async function resetPasswordWithToken(payload: {
+  token: string;
+  newPassword: string;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const res = await fetch('/api/auth/reset-password', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        token: payload.token,
+        newPassword: payload.newPassword
+      })
+    });
+    if (!res.ok) {
+      return {
+        ok: false,
+        error: await parseErrorMessage(
+          res,
+          'Token reset kata sandi tidak valid atau sudah kedaluwarsa.'
+        )
+      };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'Tidak dapat terhubung ke server Kala.' };
+  }
+}
+
+export async function sendVerificationEmailRequest(
+  email: string
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const res = await fetch('/api/auth/send-verification-email', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email,
+        callbackURL: `${window.location.origin}/#ruang-kerja`
+      })
+    });
+    if (!res.ok) {
+      return {
+        ok: false,
+        error: await parseErrorMessage(res, 'Gagal mengirim email verifikasi.')
+      };
+    }
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'Tidak dapat terhubung ke server Kala.' };
   }
 }
 

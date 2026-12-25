@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { MotionConfig } from 'motion/react';
-import { Bell, Compass, LogIn, Settings, ShieldCheck } from 'lucide-react';
+import { MotionConfig, motion, useReducedMotion } from 'motion/react';
+import { Bell, Compass, LogIn, Settings } from 'lucide-react';
 import { Toaster, toast } from 'sonner';
-import { AuthModal } from './components/AuthModal';
+import { AuthModal, type AuthModalTab } from './components/AuthModal';
 import { CharacterAvatar } from './components/CharacterAvatar';
 import { CommandPalette } from './components/CommandPalette';
 import { FloatingFocusPod, useFocusSession } from './components/FocusTimer';
@@ -12,6 +12,8 @@ import { Sidebar } from './components/Sidebar';
 import { TaskInspector } from './components/TaskInspector';
 import { ThemeCustomizerPopover } from './components/ThemeCustomizerPopover';
 import { DiceBearCustomizerModal } from './components/UserProfileCard';
+import { WelcomeBackPortal } from './components/WelcomeBackPortal';
+import { createEmptyWorkspaceState } from './data/seed';
 import { useTheme } from './hooks/useTheme';
 import { useWorkspaceStore } from './hooks/useWorkspaceStore';
 import {
@@ -19,11 +21,12 @@ import {
   fetchSession,
   pullCloudWorkspace,
   pushCloudWorkspace,
+  signOutAccount,
   type AuthUser,
   type BackendConfig
 } from './lib/api';
 import { DEFAULT_DICEBEAR_CONFIG } from './lib/dicebear';
-import { formatDueLabel, parseQuickTaskInput } from './lib/format';
+import { formatDueLabel, getDayIndexMon0, parseQuickTaskInput } from './lib/format';
 import {
   checkAndDispatchDeadlineNotifications,
   ensureNotificationPermission,
@@ -43,6 +46,9 @@ interface BeforeInstallPromptEvent extends Event {
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
+type SurfaceMode = 'landing' | 'portal' | 'workspace';
+
+const TAB_ENTERED_SESSION_KEY = 'kala_tab_entered_v1';
 const PUBLIC_PAGES: PublicPageId[] = ['beranda', 'fitur', 'panduan', 'kontak'];
 
 const PAGE_SEO_TITLES: Record<PublicPageId, string> = {
@@ -52,15 +58,44 @@ const PAGE_SEO_TITLES: Record<PublicPageId, string> = {
   kontak: 'Kontak & Masukan Mahasiswa - Kala'
 };
 
-function parseRouteFromHash(isAuthenticated: boolean): {
-  mode: 'landing' | 'workspace';
+function hasEnteredWorkspaceThisTabSession(): boolean {
+  try {
+    return sessionStorage.getItem(TAB_ENTERED_SESSION_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markTabSessionEntered(entered: boolean) {
+  try {
+    if (entered) sessionStorage.setItem(TAB_ENTERED_SESSION_KEY, '1');
+    else sessionStorage.removeItem(TAB_ENTERED_SESSION_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+function parseInitialSurface(isAuthenticated: boolean): {
+  mode: SurfaceMode;
   page: PublicPageId;
 } {
   if (typeof window === 'undefined') return { mode: 'landing', page: 'beranda' };
   const raw = window.location.hash.replace(/^#\/?/, '').toLowerCase();
-  if ((raw === 'app' || raw === 'workspace' || raw === 'ruang-kerja') && isAuthenticated) {
-    return { mode: 'workspace', page: 'beranda' };
+
+  if (isAuthenticated) {
+    if (PUBLIC_PAGES.includes(raw as PublicPageId) && raw !== 'beranda') {
+      return { mode: 'landing', page: raw as PublicPageId };
+    }
+    if (
+      (raw === 'app' || raw === 'workspace' || raw === 'ruang-kerja') &&
+      hasEnteredWorkspaceThisTabSession()
+    ) {
+      return { mode: 'workspace', page: 'beranda' };
+    }
+    // Returning logged-in user opening the app fresh sees the centered WelcomeBackPortal instead of marketing landing!
+    return { mode: 'portal', page: 'beranda' };
   }
+
   if (PUBLIC_PAGES.includes(raw as PublicPageId)) {
     return { mode: 'landing', page: raw as PublicPageId };
   }
@@ -86,6 +121,7 @@ function useIsMobileViewport(): boolean {
 export function App() {
   const store = useWorkspaceStore();
   const isMobileViewport = useIsMobileViewport();
+  const reduceMotion = useReducedMotion();
   const {
     mode: themeMode,
     lightPreset,
@@ -102,8 +138,8 @@ export function App() {
     store.state.notifPrefs.sound
   );
 
-  const initialRoute = parseRouteFromHash(Boolean(store.state.profile.isLoggedIn));
-  const [surfaceMode, setSurfaceMode] = useState<'landing' | 'workspace'>(initialRoute.mode);
+  const initialRoute = parseInitialSurface(Boolean(store.state.profile.isLoggedIn));
+  const [surfaceMode, setSurfaceMode] = useState<SurfaceMode>(initialRoute.mode);
   const [publicPage, setPublicPage] = useState<PublicPageId>(initialRoute.page);
   const [isDemoSession, setIsDemoSession] = useState(false);
 
@@ -118,20 +154,40 @@ export function App() {
   const skipNextPushRef = useRef(false);
   const cloudReadyRef = useRef(false);
 
-  // Overlays
+  // Overlays & Password Reset Token from URL
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
-  const [authInitialTab, setAuthInitialTab] = useState<'login' | 'register'>('login');
+  const [authInitialTab, setAuthInitialTab] = useState<AuthModalTab>('login');
+  const [resetToken, setResetToken] = useState<string | null>(null);
   const [avatarStudioOpen, setAvatarStudioOpen] = useState(false);
   const [inspectorOpen, setInspectorOpen] = useState(false);
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [presetTaskDate, setPresetTaskDate] = useState<string | undefined>(undefined);
   const [openPatunganCreateSignal, setOpenPatunganCreateSignal] = useState(false);
 
-  const openAuthModal = useCallback((tab: 'login' | 'register' = 'login') => {
+  const openAuthModal = useCallback((tab: AuthModalTab = 'login') => {
     setAuthInitialTab(tab);
     setAuthOpen(true);
+  }, []);
+
+  // Detect ?reset_token=... from email link
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tok = params.get('reset_token') || params.get('token');
+    if (tok && tok.trim().length > 8) {
+      setResetToken(tok.trim());
+      setAuthInitialTab('reset');
+      setAuthOpen(true);
+    }
+  }, []);
+
+  const clearResetTokenUrl = useCallback(() => {
+    setResetToken(null);
+    const url = new URL(window.location.href);
+    url.searchParams.delete('reset_token');
+    url.searchParams.delete('token');
+    window.history.replaceState(null, '', url.pathname + url.hash);
   }, []);
 
   const navigatePublicPage = useCallback((nextPage: PublicPageId) => {
@@ -141,6 +197,16 @@ export function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
+  const openPortalOrLanding = useCallback(() => {
+    if (store.state.profile.isLoggedIn) {
+      setSurfaceMode('portal');
+      window.history.pushState(null, '', '#portal');
+      window.scrollTo({ top: 0 });
+    } else {
+      navigatePublicPage('beranda');
+    }
+  }, [navigatePublicPage, store.state.profile.isLoggedIn]);
+
   const enterWorkspaceAuthenticated = useCallback(
     (targetView?: ViewId) => {
       if (!store.state.profile.isLoggedIn) {
@@ -148,6 +214,7 @@ export function App() {
         return;
       }
       if (targetView) setActiveView(targetView);
+      markTabSessionEntered(true);
       setIsDemoSession(false);
       setSurfaceMode('workspace');
       window.history.pushState(null, '', '#ruang-kerja');
@@ -170,11 +237,18 @@ export function App() {
     [isDemoSession, store]
   );
 
-  // If unauthenticated on initial load and URL had #ruang-kerja or #demo, clean up hash to #beranda
+  // Clean hash on initial load
   useEffect(() => {
     if (!store.state.profile.isLoggedIn) {
       const raw = window.location.hash.replace(/^#\/?/, '').toLowerCase();
-      if (raw === 'ruang-kerja' || raw === 'workspace' || raw === 'app' || raw === 'demo' || raw === 'ekosistem') {
+      if (
+        raw === 'ruang-kerja' ||
+        raw === 'workspace' ||
+        raw === 'app' ||
+        raw === 'demo' ||
+        raw === 'portal' ||
+        raw === 'ekosistem'
+      ) {
         window.history.replaceState(null, '', '#beranda');
       }
     }
@@ -205,25 +279,28 @@ export function App() {
             }
           });
         } else {
-          store.updateProfile({
+          // Account has no snapshot yet -> initialize clean empty workspace (NOT seed demo data!)
+          const clean = createEmptyWorkspaceState({
             name: session.user.name,
             email: session.user.email,
             isLoggedIn: true
           });
-          await pushCloudWorkspace({
-            ...store.state,
-            profile: {
-              ...store.state.profile,
-              name: session.user.name,
-              email: session.user.email,
-              isLoggedIn: true
-            }
-          });
+          skipNextPushRef.current = true;
+          store.replaceWorkspaceState(clean);
+          await pushCloudWorkspace(clean);
         }
+
         cloudReadyRef.current = true;
         setIsDemoSession(false);
+
+        // If user was on landing because localStorage didn't know they were logged in yet, show centered Portal!
+        setSurfaceMode((prev) => {
+          if (prev === 'workspace') return 'workspace';
+          return hasEnteredWorkspaceThisTabSession() ? 'workspace' : 'portal';
+        });
       } else {
         cloudReadyRef.current = false;
+        markTabSessionEntered(false);
         if (store.state.profile.isLoggedIn) {
           store.resetToEphemeralDemo();
           setSurfaceMode('landing');
@@ -256,6 +333,8 @@ export function App() {
   const handleAuthSuccess = useCallback(
     async (user: AuthUser, patch?: Partial<typeof store.state.profile>, isNewAccount = false) => {
       setIsDemoSession(false);
+      markTabSessionEntered(true);
+
       if (!isNewAccount) {
         const cloud = await pullCloudWorkspace();
         if (cloud?.snapshot) {
@@ -271,6 +350,7 @@ export function App() {
               isLoggedIn: true
             }
           });
+          setActiveNoteId(cloud.snapshot.notes[0]?.id || null);
           setSurfaceMode('workspace');
           window.history.pushState(null, '', '#ruang-kerja');
           window.scrollTo({ top: 0 });
@@ -278,17 +358,20 @@ export function App() {
         }
       }
 
-      const nextProfile = {
-        ...store.state.profile,
-        ...patch,
-        name: user.name || store.state.profile.name,
+      // Brand-new account (or account without snapshot): start 100% clean & empty!
+      const cleanWorkspace = createEmptyWorkspaceState({
+        name: user.name || patch?.name || 'Mahasiswa',
         email: user.email,
+        major: patch?.major || 'Mahasiswa',
+        dicebear: patch?.dicebear || store.state.profile.dicebear || DEFAULT_DICEBEAR_CONFIG,
         isLoggedIn: true
-      };
+      });
+
       skipNextPushRef.current = true;
       cloudReadyRef.current = true;
-      store.updateProfile(nextProfile);
-      await pushCloudWorkspace({ ...store.state, profile: nextProfile });
+      store.replaceWorkspaceState(cleanWorkspace);
+      setActiveNoteId(null);
+      await pushCloudWorkspace(cleanWorkspace);
       setSurfaceMode('workspace');
       window.history.pushState(null, '', '#ruang-kerja');
       window.scrollTo({ top: 0 });
@@ -296,8 +379,10 @@ export function App() {
     [store]
   );
 
-  const handleSignOut = useCallback(() => {
+  const handleSignOut = useCallback(async () => {
+    await signOutAccount().catch(() => false);
     cloudReadyRef.current = false;
+    markTabSessionEntered(false);
     setIsDemoSession(false);
     store.resetToEphemeralDemo();
     setSurfaceMode('landing');
@@ -314,13 +399,23 @@ export function App() {
         setSurfaceMode('workspace');
         return;
       }
-      if ((raw === 'ruang-kerja' || raw === 'workspace' || raw === 'app') && store.state.profile.isLoggedIn) {
+      if (raw === 'portal' && store.state.profile.isLoggedIn) {
+        setSurfaceMode('portal');
+        return;
+      }
+      if (
+        (raw === 'ruang-kerja' || raw === 'workspace' || raw === 'app') &&
+        store.state.profile.isLoggedIn
+      ) {
+        markTabSessionEntered(true);
         setSurfaceMode('workspace');
         return;
       }
       if (PUBLIC_PAGES.includes(raw as PublicPageId)) {
         setSurfaceMode('landing');
         setPublicPage(raw as PublicPageId);
+      } else if (store.state.profile.isLoggedIn) {
+        setSurfaceMode('portal');
       } else {
         setSurfaceMode('landing');
         setPublicPage('beranda');
@@ -330,7 +425,6 @@ export function App() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, [isDemoSession, store.state.profile.isLoggedIn]);
 
-  // Keep document.title dynamically synced per page
   useEffect(() => {
     if (surfaceMode === 'landing') {
       document.title = PAGE_SEO_TITLES[publicPage] || 'Kala - Ruang Kerja Mahasiswa';
@@ -339,12 +433,13 @@ export function App() {
     }
   }, [surfaceMode, publicPage]);
 
-  // Listen to Service Worker notification clicks (tapping a push notification on phone opens that task!)
+  // Listen to Service Worker notification clicks
   useEffect(() => {
     if (!('serviceWorker' in navigator)) return;
     const onSwMessage = (event: MessageEvent) => {
       if (event.data?.type === 'KALA_OPEN_TASK') {
         if (store.state.profile.isLoggedIn || isDemoSession) {
+          markTabSessionEntered(true);
           setSurfaceMode('workspace');
         }
         if (event.data.taskId) {
@@ -385,7 +480,7 @@ export function App() {
       });
     };
 
-    const initialTimer = window.setTimeout(runCheck, 3500);
+    const initialTimer = window.setTimeout(runCheck, 4000);
     const interval = window.setInterval(runCheck, 5 * 60_000);
     const onVisible = () => {
       if (document.visibilityState === 'visible') runCheck();
@@ -456,26 +551,25 @@ export function App() {
       (a, b) => a.dueDate.localeCompare(b.dueDate) || a.dueTime.localeCompare(b.dueTime)
     );
     const next = sorted[0];
-    const title = next ? 'Pengingat Tenggat Tugas' : 'Semua Tugas Tuntas';
+    const title = next ? 'Pengingat Tenggat Tugas' : 'Tidak Ada Tenggat Mendesak';
     const body = next
       ? `${next.title} (${formatDueLabel(store.todayIso, next.dueDate, next.dueTime, next.status).text})`
-      : 'Semua tugas sudah diserahkan. Tidak ada tenggat mendesak.';
+      : 'Semua tugas sudah beres atau belum ada tenggat terdekat.';
 
     if (store.state.notifPrefs.sound) {
       playSubtleChime('notif');
     }
 
-    // Request device notification permission if still default, then dispatch real OS/Phone SW notification
     await ensureNotificationPermission();
-    const sentNative = await sendNativeDeviceNotification({
+    await sendNativeDeviceNotification({
       title,
       body,
       tag: 'kala-deadline-reminder',
-      taskId: next?.id
+      taskId: next?.id,
+      isManualTest: true
     });
 
-    // Single deduplicated top banner toast (never stacks multiple boxes on screen!)
-    toast.info(sentNative ? 'Notifikasi dikirim ke perangkat' : title, {
+    toast.info(title, {
       id: 'kala-deadline-reminder',
       description: body,
       action: next
@@ -500,7 +594,7 @@ export function App() {
     const parsed = parseQuickTaskInput(raw, store.todayIso);
     store.addTask({
       title: parsed.title,
-      courseId: store.state.courses[0]?.id || 'algo',
+      courseId: store.state.courses[0]?.id || 'umum',
       dueDate: parsed.dueDate,
       dueTime: parsed.dueTime,
       status: 'todo',
@@ -516,21 +610,35 @@ export function App() {
     : null;
 
   const focusTask = store.state.tasks.find((t) => t.id === focusSession.taskId);
+  const todayDayIdx = getDayIndexMon0(store.todayIso);
+  const todayClassesCount = store.state.schedule.filter((s) => s.day === todayDayIdx).length;
 
   return (
     <MotionConfig reducedMotion="user">
-      {/* Sleek non-intrusive notifications: top-center banner on mobile, top-right on desktop */}
+      {/* Mobile: full-width top drop-down banner | Desktop: classic bottom-right corner toast */}
       <Toaster
         theme={resolvedTheme}
-        position={isMobileViewport ? 'top-center' : 'top-right'}
+        position={isMobileViewport ? 'top-center' : 'bottom-right'}
         visibleToasts={2}
         richColors
         closeButton
-        offset={18}
-        mobileOffset={12}
+        offset={20}
+        mobileOffset={{ top: 10, left: 12, right: 12 }}
       />
 
-      {surfaceMode === 'landing' ? (
+      {surfaceMode === 'portal' && store.state.profile.isLoggedIn ? (
+        <WelcomeBackPortal
+          profile={store.state.profile}
+          resolvedTheme={resolvedTheme}
+          pendingTaskCount={store.metrics.pendingTasks.length}
+          urgentTaskCount={store.metrics.urgentSoon.length}
+          todayClassCount={todayClassesCount}
+          onEnterWorkspace={enterWorkspaceAuthenticated}
+          onOpenAvatarStudio={() => setAvatarStudioOpen(true)}
+          onOpenLandingInfo={() => navigatePublicPage('beranda')}
+          onSignOut={handleSignOut}
+        />
+      ) : surfaceMode === 'landing' ? (
         <LandingSite
           page={publicPage}
           onNavigatePage={navigatePublicPage}
@@ -591,7 +699,6 @@ export function App() {
               activeView={activeView}
               onNavigate={setActiveView}
               profile={store.state.profile}
-              isDemoMode={isDemoSession}
               themeMode={themeMode}
               resolvedTheme={resolvedTheme}
               lightPreset={lightPreset}
@@ -602,27 +709,30 @@ export function App() {
               onChangeDarkPreset={setDarkPreset}
               onChangeAccentPreset={setAccentPreset}
               onOpenPalette={() => setPaletteOpen(true)}
-              onOpenNewTask={() => openNewTaskModal()}
               onOpenSettings={() => setSettingsOpen(true)}
               onOpenAuth={() => openAuthModal('login')}
-              onNavigateLanding={() => navigatePublicPage('beranda')}
+              onBrandClick={openPortalOrLanding}
             />
 
             <main className="pb-mobile-nav flex-1 px-4 pt-4 sm:px-7 sm:pt-5 lg:px-10 lg:pt-5 lg:pb-14">
               <div className="mx-auto w-full max-w-[1120px]">
-                {/* Clean Desktop Top Bar (No technical 'Cloud D1' clutter!) */}
+                {/* Clean Desktop Top Bar */}
                 <div
                   className="mb-3.5 hidden items-center justify-between border-b pb-3 lg:flex"
                   style={{ borderColor: 'var(--rule)' }}
                 >
                   <button
                     type="button"
-                    onClick={() => navigatePublicPage('beranda')}
+                    onClick={openPortalOrLanding}
                     className="t-btn t-btn-ghost t-btn-sm !h-8 !px-2.5 !text-[12.5px]"
-                    title="Lihat halaman utama web Kala"
+                    title={
+                      store.state.profile.isLoggedIn
+                        ? 'Buka Portal Sambutan'
+                        : 'Lihat Halaman Utama Web'
+                    }
                   >
                     <Compass className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
-                    <span>Halaman Web</span>
+                    <span>{store.state.profile.isLoggedIn ? 'Portal Utama' : 'Halaman Web'}</span>
                   </button>
 
                   <div className="flex items-center gap-1.5">
@@ -630,7 +740,7 @@ export function App() {
                       type="button"
                       onClick={triggerTestPush}
                       className="t-btn t-btn-ghost t-btn-sm !h-8 !px-2.5 !text-[12.5px]"
-                      title="Kirim notifikasi pengingat tenggat ke perangkat"
+                      title="Kirim notifikasi pengingat tenggat"
                     >
                       <Bell className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
                       <span>Uji pengingat</span>
@@ -653,7 +763,7 @@ export function App() {
                       type="button"
                       onClick={() => setSettingsOpen(true)}
                       aria-label="Pengaturan Kala"
-                      title="Pengaturan notifikasi & cadangan data"
+                      title="Pengaturan notifikasi & ruang kerja"
                       className="hover-row inline-flex h-8 w-8 items-center justify-center rounded-[9px] transition-colors"
                       style={{ color: 'var(--ink-muted)' }}
                     >
@@ -675,10 +785,9 @@ export function App() {
                           <CharacterAvatar
                             dicebear={store.state.profile.dicebear || DEFAULT_DICEBEAR_CONFIG}
                             name={store.state.profile.name}
-                            size={19}
+                            size={20}
                           />
-                          <span className="max-w-[110px] truncate">{store.state.profile.name}</span>
-                          <ShieldCheck className="h-3.5 w-3.5" style={{ color: 'var(--ok)' }} />
+                          <span className="max-w-[118px] truncate">{store.state.profile.name}</span>
                         </>
                       ) : (
                         <>
@@ -690,103 +799,111 @@ export function App() {
                   </div>
                 </div>
 
-                {activeView === 'home' && (
-                  <HomeView
-                    todayIso={store.todayIso}
-                    profile={store.state.profile}
-                    isDemoMode={isDemoSession}
-                    courses={store.state.courses}
-                    schedule={store.state.schedule}
-                    tasks={store.state.tasks}
-                    notes={store.state.notes}
-                    patungan={store.state.patungan}
-                    notifPrefs={store.state.notifPrefs}
-                    metrics={store.metrics}
-                    getCourse={store.getCourse}
-                    onNavigate={setActiveView}
-                    onSelectCourse={(cId) => {
-                      setCourseFilter(cId);
-                      setActiveView('tasks');
-                    }}
-                    onAddTaskQuick={store.addTask}
-                    onOpenNewTaskModal={() => openNewTaskModal()}
-                    onOpenTask={openExistingTask}
-                    onToggleTaskDone={store.toggleTaskDone}
-                    onToggleTaskPin={store.toggleTaskPin}
-                    onStartFocus={startFocusOnTask}
-                    onOpenNote={(id) => setActiveNoteId(id)}
-                    onToggleNotePin={store.toggleNotePin}
-                    onToggleMemberPaid={store.toggleMemberPaid}
-                    onUpdateProfile={store.updateProfile}
-                    onTestPush={triggerTestPush}
-                    onOpenSettings={() => setSettingsOpen(true)}
-                    onOpenAvatarStudio={() => setAvatarStudioOpen(true)}
-                    onOpenAuth={() => openAuthModal('register')}
-                  />
-                )}
+                {/* Fast 150ms GPU-composited View Switch Transition (zero lag, zero jank) */}
+                <motion.div
+                  key={activeView}
+                  initial={reduceMotion ? false : { opacity: 0, y: 5 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.15, ease: [0.23, 1, 0.32, 1] }}
+                >
+                  {activeView === 'home' && (
+                    <HomeView
+                      todayIso={store.todayIso}
+                      profile={store.state.profile}
+                      isDemoMode={isDemoSession}
+                      courses={store.state.courses}
+                      schedule={store.state.schedule}
+                      tasks={store.state.tasks}
+                      notes={store.state.notes}
+                      patungan={store.state.patungan}
+                      notifPrefs={store.state.notifPrefs}
+                      metrics={store.metrics}
+                      getCourse={store.getCourse}
+                      onNavigate={setActiveView}
+                      onSelectCourse={(cId) => {
+                        setCourseFilter(cId);
+                        setActiveView('tasks');
+                      }}
+                      onAddTaskQuick={store.addTask}
+                      onOpenNewTaskModal={() => openNewTaskModal()}
+                      onOpenTask={openExistingTask}
+                      onToggleTaskDone={store.toggleTaskDone}
+                      onToggleTaskPin={store.toggleTaskPin}
+                      onStartFocus={startFocusOnTask}
+                      onOpenNote={(id) => setActiveNoteId(id)}
+                      onToggleNotePin={store.toggleNotePin}
+                      onToggleMemberPaid={store.toggleMemberPaid}
+                      onUpdateProfile={store.updateProfile}
+                      onTestPush={triggerTestPush}
+                      onOpenSettings={() => setSettingsOpen(true)}
+                      onOpenAvatarStudio={() => setAvatarStudioOpen(true)}
+                      onOpenAuth={() => openAuthModal('register')}
+                    />
+                  )}
 
-                {activeView === 'tasks' && (
-                  <TasksView
-                    todayIso={store.todayIso}
-                    courses={store.state.courses}
-                    tasks={store.state.tasks}
-                    courseFilter={courseFilter}
-                    onChangeCourseFilter={setCourseFilter}
-                    getCourse={store.getCourse}
-                    onAddTaskQuick={store.addTask}
-                    onOpenNewTaskModal={() => openNewTaskModal()}
-                    onOpenTask={openExistingTask}
-                    onToggleTaskDone={store.toggleTaskDone}
-                    onToggleTaskPin={store.toggleTaskPin}
-                    onMoveTaskStatus={store.moveTaskStatus}
-                    onStartFocus={(id) => startFocusOnTask(id)}
-                  />
-                )}
+                  {activeView === 'tasks' && (
+                    <TasksView
+                      todayIso={store.todayIso}
+                      courses={store.state.courses}
+                      tasks={store.state.tasks}
+                      courseFilter={courseFilter}
+                      onChangeCourseFilter={setCourseFilter}
+                      getCourse={store.getCourse}
+                      onAddTaskQuick={store.addTask}
+                      onOpenNewTaskModal={() => openNewTaskModal()}
+                      onOpenTask={openExistingTask}
+                      onToggleTaskDone={store.toggleTaskDone}
+                      onToggleTaskPin={store.toggleTaskPin}
+                      onMoveTaskStatus={store.moveTaskStatus}
+                      onStartFocus={(id) => startFocusOnTask(id)}
+                    />
+                  )}
 
-                {activeView === 'notes' && (
-                  <NotesView
-                    courses={store.state.courses}
-                    notes={store.state.notes}
-                    activeNoteId={activeNoteId}
-                    onSelectNote={setActiveNoteId}
-                    onCreateNote={store.createNote}
-                    onUpdateNoteMeta={store.updateNoteMeta}
-                    onUpdateNoteBlocks={store.updateNoteBlocks}
-                    onAddNoteBlock={store.addNoteBlock}
-                    onToggleNotePin={store.toggleNotePin}
-                    onDeleteNote={store.deleteNote}
-                    getCourse={store.getCourse}
-                  />
-                )}
+                  {activeView === 'notes' && (
+                    <NotesView
+                      courses={store.state.courses}
+                      notes={store.state.notes}
+                      activeNoteId={activeNoteId}
+                      onSelectNote={setActiveNoteId}
+                      onCreateNote={store.createNote}
+                      onUpdateNoteMeta={store.updateNoteMeta}
+                      onUpdateNoteBlocks={store.updateNoteBlocks}
+                      onAddNoteBlock={store.addNoteBlock}
+                      onToggleNotePin={store.toggleNotePin}
+                      onDeleteNote={store.deleteNote}
+                      getCourse={store.getCourse}
+                    />
+                  )}
 
-                {activeView === 'calendar' && (
-                  <CalendarView
-                    todayIso={store.todayIso}
-                    courses={store.state.courses}
-                    schedule={store.state.schedule}
-                    tasks={store.state.tasks}
-                    getCourse={store.getCourse}
-                    onOpenTask={openExistingTask}
-                    onOpenNewTaskOnDate={(iso) => openNewTaskModal(iso)}
-                    onAddClassSession={store.addClassSession}
-                    onDeleteClassSession={store.deleteClassSession}
-                  />
-                )}
+                  {activeView === 'calendar' && (
+                    <CalendarView
+                      todayIso={store.todayIso}
+                      courses={store.state.courses}
+                      schedule={store.state.schedule}
+                      tasks={store.state.tasks}
+                      getCourse={store.getCourse}
+                      onOpenTask={openExistingTask}
+                      onOpenNewTaskOnDate={(iso) => openNewTaskModal(iso)}
+                      onAddClassSession={store.addClassSession}
+                      onDeleteClassSession={store.deleteClassSession}
+                    />
+                  )}
 
-                {activeView === 'patungan' && (
-                  <PatunganView
-                    patungan={store.state.patungan}
-                    resolvedTheme={resolvedTheme}
-                    metrics={store.metrics}
-                    externalOpenNew={openPatunganCreateSignal}
-                    onConsumeExternalOpen={() => setOpenPatunganCreateSignal(false)}
-                    onAddPatungan={store.addPatungan}
-                    onUpdatePatungan={store.updatePatungan}
-                    onToggleMemberPaid={store.toggleMemberPaid}
-                    onUpdateMemberPayment={store.updateMemberPayment}
-                    onDeletePatungan={store.deletePatungan}
-                  />
-                )}
+                  {activeView === 'patungan' && (
+                    <PatunganView
+                      patungan={store.state.patungan}
+                      resolvedTheme={resolvedTheme}
+                      metrics={store.metrics}
+                      externalOpenNew={openPatunganCreateSignal}
+                      onConsumeExternalOpen={() => setOpenPatunganCreateSignal(false)}
+                      onAddPatungan={store.addPatungan}
+                      onUpdatePatungan={store.updatePatungan}
+                      onToggleMemberPaid={store.toggleMemberPaid}
+                      onUpdateMemberPayment={store.updateMemberPayment}
+                      onDeletePatungan={store.deletePatungan}
+                    />
+                  )}
+                </motion.div>
               </div>
             </main>
 
@@ -871,14 +988,17 @@ export function App() {
       <AuthModal
         open={authOpen}
         initialTab={authInitialTab}
+        resetToken={resetToken}
+        onClearResetToken={clearResetTokenUrl}
         onClose={() => setAuthOpen(false)}
         profile={store.state.profile}
         resolvedTheme={resolvedTheme}
         backendConfig={backendConfig}
         onAuthSuccess={handleAuthSuccess}
         onTryDemo={() => enterDemoWorkspace()}
-        onSignOut={handleSignOut}
+        onSignOut={() => void handleSignOut()}
         onOpenAvatarStudio={() => setAvatarStudioOpen(true)}
+        onNavigateLanding={() => navigatePublicPage('beranda')}
       />
 
       <DiceBearCustomizerModal
@@ -906,6 +1026,8 @@ export function App() {
         fullState={store.state}
         onImportJson={store.importWorkspaceJson}
         onResetSeed={store.resetToSeed}
+        onClearEmpty={() => store.clearToEmptyWorkspace()}
+        onNavigateLanding={() => navigatePublicPage('beranda')}
       />
     </MotionConfig>
   );

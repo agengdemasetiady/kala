@@ -2,13 +2,15 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   AlertCircle,
+  ArrowLeft,
   ArrowRight,
+  CheckCircle2,
+  Compass,
   GraduationCap,
   KeyRound,
   LogOut,
   Mail,
   Play,
-  ShieldCheck,
   UserCheck
 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -17,6 +19,8 @@ import { ResponsiveSheet } from './ResponsiveSheet';
 import { TurnstileSlot } from './TurnstileSlot';
 import { DiceBearAvatar } from './UserProfileCard';
 import {
+  requestPasswordResetEmail,
+  resetPasswordWithToken,
   signInEmail,
   signOutAccount,
   signUpEmail,
@@ -26,9 +30,13 @@ import {
 import { DEFAULT_DICEBEAR_CONFIG } from '../lib/dicebear';
 import type { UserProfile } from '../types';
 
+export type AuthModalTab = 'login' | 'register' | 'forgot' | 'reset';
+
 interface AuthModalProps {
   open: boolean;
-  initialTab?: 'login' | 'register';
+  initialTab?: AuthModalTab;
+  resetToken?: string | null;
+  onClearResetToken?: () => void;
   onClose: () => void;
   profile: UserProfile;
   resolvedTheme: 'light' | 'dark';
@@ -37,11 +45,14 @@ interface AuthModalProps {
   onTryDemo: () => void;
   onSignOut: () => void;
   onOpenAvatarStudio: () => void;
+  onNavigateLanding?: () => void;
 }
 
 export function AuthModal({
   open,
   initialTab = 'login',
+  resetToken = null,
+  onClearResetToken,
   onClose,
   profile,
   resolvedTheme,
@@ -49,12 +60,13 @@ export function AuthModal({
   onAuthSuccess,
   onTryDemo,
   onSignOut,
-  onOpenAvatarStudio
+  onOpenAvatarStudio,
+  onNavigateLanding
 }: AuthModalProps) {
   const reduceMotion = useReducedMotion();
-  const [tab, setTab] = useState<'login' | 'register'>(initialTab);
+  const [tab, setTab] = useState<AuthModalTab>(resetToken ? 'reset' : initialTab);
 
-  // Completely independent Login vs Register form states (never prefilled, passwords never shared)
+  // Independent Login vs Register vs Forgot vs Reset states
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
 
@@ -63,6 +75,12 @@ export function AuthModal({
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
 
+  const [forgotEmail, setForgotEmail] = useState('');
+  const [forgotSent, setForgotSent] = useState(false);
+
+  const [newResetPassword, setNewResetPassword] = useState('');
+  const [confirmResetPassword, setConfirmResetPassword] = useState('');
+
   const [loadingMode, setLoadingMode] = useState<'none' | 'form' | 'google' | 'done'>('none');
   const [errorMessage, setErrorMessage] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
@@ -70,42 +88,41 @@ export function AuthModal({
 
   const turnstileRequired = Boolean(backendConfig?.turnstileSiteKey);
   const authReady = backendConfig ? backendConfig.authConfigured : true;
+  const emailReady = Boolean(backendConfig?.emailDeliveryConfigured);
 
   useEffect(() => {
     if (!open) return;
-    setTab(initialTab);
-    // Always start completely empty when opening the auth modal
+    setTab(resetToken ? 'reset' : initialTab);
     setLoginEmail('');
     setLoginPassword('');
     setRegName('');
     setRegMajor('');
     setRegEmail('');
     setRegPassword('');
+    setForgotEmail('');
+    setForgotSent(false);
+    setNewResetPassword('');
+    setConfirmResetPassword('');
     setErrorMessage('');
     setLoadingMode('none');
     setTurnstileToken('');
-  }, [open, initialTab]);
+  }, [open, initialTab, resetToken]);
 
-  const switchTab = (nextTab: 'login' | 'register') => {
+  const switchTab = (nextTab: AuthModalTab) => {
     if (nextTab === tab) return;
     setTab(nextTab);
-    // Strictly clear passwords & errors whenever switching between Masuk and Daftar Akun
     setLoginPassword('');
     setRegPassword('');
+    setNewResetPassword('');
+    setConfirmResetPassword('');
+    setForgotSent(false);
     setErrorMessage('');
     setTurnstileToken('');
     setTurnstileResetKey((k) => k + 1);
   };
 
-  const previewSeed =
-    tab === 'register'
-      ? regName.trim() || regEmail.split('@')[0] || 'Mahasiswa'
-      : loginEmail.split('@')[0] || 'Kala';
-
-  const previewAvatarConfig = {
-    ...(profile.dicebear || DEFAULT_DICEBEAR_CONFIG),
-    seed: previewSeed
-  };
+  // Preserve user's customized avatar as-is so it never unexpectedly mutates on login/signup!
+  const stableAvatarConfig = profile.dicebear || DEFAULT_DICEBEAR_CONFIG;
 
   const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -153,7 +170,7 @@ export function AuthModal({
       });
       setLoadingMode('none');
       onClose();
-    }, 320);
+    }, 280);
   };
 
   const handleRegisterSubmit = async (e: React.FormEvent) => {
@@ -205,17 +222,82 @@ export function AuthModal({
           name: result.user.name,
           email: result.user.email,
           major: regMajor.trim() || 'Mahasiswa',
-          dicebear: previewAvatarConfig
+          dicebear: stableAvatarConfig
         },
         true
       );
       toast.success(`Akun berhasil dibuat, ${result.user.name}!`, {
         id: 'kala-auth-toast',
-        description: 'Ruang kerjamu kini tersimpan otomatis.'
+        description: 'Ruang kerja barumu siap digunakan.'
       });
       setLoadingMode('none');
       onClose();
-    }, 320);
+    }, 280);
+  };
+
+  const handleForgotSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (loadingMode !== 'none') return;
+    setErrorMessage('');
+
+    const cleanEmail = forgotEmail.trim().toLowerCase();
+    if (!cleanEmail) {
+      setErrorMessage('Masukkan alamat email akunmu.');
+      return;
+    }
+    if (turnstileRequired && !turnstileToken) {
+      setErrorMessage('Selesaikan verifikasi keamanan terlebih dahulu.');
+      return;
+    }
+
+    setLoadingMode('form');
+    const result = await requestPasswordResetEmail({
+      email: cleanEmail,
+      turnstileToken: turnstileToken || undefined
+    });
+    setTurnstileResetKey((k) => k + 1);
+    setLoadingMode('none');
+
+    if (!result.ok) {
+      setErrorMessage(result.error);
+      return;
+    }
+
+    setForgotSent(true);
+  };
+
+  const handleResetPasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (loadingMode !== 'none' || !resetToken) return;
+    setErrorMessage('');
+
+    if (newResetPassword.length < 6) {
+      setErrorMessage('Kata sandi baru minimal 6 karakter.');
+      return;
+    }
+    if (newResetPassword !== confirmResetPassword) {
+      setErrorMessage('Konfirmasi kata sandi tidak sama.');
+      return;
+    }
+
+    setLoadingMode('form');
+    const result = await resetPasswordWithToken({
+      token: resetToken,
+      newPassword: newResetPassword
+    });
+    setLoadingMode('none');
+
+    if (!result.ok) {
+      setErrorMessage(result.error);
+      return;
+    }
+
+    onClearResetToken?.();
+    toast.success('Kata sandi berhasil diperbarui!', {
+      id: 'kala-auth-toast',
+      description: 'Silakan masuk menggunakan kata sandi barumu.'
+    });
+    switchTab('login');
   };
 
   const handleGoogleOAuth = () => {
@@ -237,11 +319,23 @@ export function AuthModal({
     <ResponsiveSheet
       open={open}
       onClose={onClose}
-      title={profile.isLoggedIn ? 'Profil Akun Kala' : 'Masuk ke Ruang Kerja Kala'}
+      title={
+        profile.isLoggedIn
+          ? 'Profil Akun Kala'
+          : tab === 'forgot'
+            ? 'Atur Ulang Kata Sandi'
+            : tab === 'reset'
+              ? 'Buat Kata Sandi Baru'
+              : 'Masuk ke Ruang Kerja Kala'
+      }
       subtitle={
         profile.isLoggedIn
-          ? 'Data tugas, catatan, jadwal, dan lampiranmu tersimpan aman di akun ini.'
-          : 'Masuk untuk menyimpan tugas, mengunggah file lampiran, dan sinkron lintas perangkat.'
+          ? 'Kelola identitas profil, karakter avatar, atau keluar dari sesi akun.'
+          : tab === 'forgot'
+            ? 'Kami akan mengirimkan tautan pemulihan kata sandi ke emailmu.'
+            : tab === 'reset'
+              ? 'Masukkan kata sandi baru untuk akun Kala kamu.'
+              : 'Masuk untuk menyimpan tugas, mengunggah lampiran, dan sinkron di semua perangkat.'
       }
       desktopVariant="modal"
     >
@@ -270,23 +364,18 @@ export function AuthModal({
                 className="shrink-0 transition-transform hover:scale-105 active:scale-95"
               >
                 <DiceBearAvatar
-                  config={profile.dicebear || DEFAULT_DICEBEAR_CONFIG}
+                  config={stableAvatarConfig}
                   size={56}
                   alt={profile.name}
-                  className="ring-2 ring-[var(--accent)]"
+                  className="ring-2 ring-[var(--border)]"
                 />
               </button>
 
               <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="truncate text-[16px] font-semibold">{profile.name}</span>
-                  <span className="t-pill t-pill-ok">
-                    <ShieldCheck className="h-3 w-3" />
-                    <span>Aktif</span>
-                  </span>
-                </div>
+                {/* Clean name display without redundant green security shield badge */}
+                <div className="truncate text-[16px] font-semibold">{profile.name}</div>
                 <div className="mt-0.5 truncate text-[12.5px]" style={{ color: 'var(--ink-muted)' }}>
-                  {profile.email || 'Akun mahasiswa aktif'}
+                  {profile.email || 'Akun mahasiswa'}
                 </div>
                 <div className="mt-0.5 truncate text-[12px]" style={{ color: 'var(--ink-faint)' }}>
                   {profile.major}
@@ -296,16 +385,32 @@ export function AuthModal({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onOpenAvatarStudio();
-              }}
-              className="t-btn t-btn-secondary t-btn-sm"
-            >
-              Kustomisasi Avatar
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenAvatarStudio();
+                }}
+                className="t-btn t-btn-secondary t-btn-sm"
+              >
+                Kustomisasi Avatar
+              </button>
+
+              {onNavigateLanding && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onNavigateLanding();
+                  }}
+                  className="t-btn t-btn-ghost t-btn-sm lg:hidden"
+                >
+                  <Compass className="h-3.5 w-3.5" />
+                  <span>Info Web</span>
+                </button>
+              )}
+            </div>
 
             <button
               type="button"
@@ -318,6 +423,199 @@ export function AuthModal({
             </button>
           </div>
         </motion.div>
+      ) : tab === 'forgot' ? (
+        <div className="space-y-4">
+          {forgotSent ? (
+            <div
+              className="space-y-3 rounded-2xl border p-5 text-center"
+              style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'var(--border)' }}
+            >
+              <span
+                className="mx-auto inline-flex h-11 w-11 items-center justify-center rounded-full"
+                style={{ backgroundColor: 'var(--ok-soft)', color: 'var(--ok)' }}
+              >
+                <CheckCircle2 className="h-5 w-5" />
+              </span>
+              <div className="text-[15.5px] font-semibold">Cek Kotak Masuk Emailmu</div>
+              <p className="text-[13px] leading-relaxed" style={{ color: 'var(--ink-muted)' }}>
+                Jika email <strong>{forgotEmail}</strong> terdaftar di Kala, tautan untuk membuat kata sandi baru sudah dikirimkan (berlaku 1 jam).
+              </p>
+              <button
+                type="button"
+                onClick={() => switchTab('login')}
+                className="t-btn t-btn-secondary t-btn-sm mt-2"
+              >
+                <ArrowLeft className="h-3.5 w-3.5" />
+                <span>Kembali ke Masuk</span>
+              </button>
+            </div>
+          ) : (
+            <form onSubmit={handleForgotSubmit} className="space-y-3.5">
+              {!emailReady && (
+                <div
+                  className="flex items-start gap-2 rounded-xl border px-3 py-2.5 text-[12px]"
+                  style={{
+                    backgroundColor: 'var(--warn-soft)',
+                    borderColor: 'transparent',
+                    color: 'var(--warn)'
+                  }}
+                >
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    Pengiriman email Resend akan aktif otomatis setelah secret{' '}
+                    <code className="font-mono-code">RESEND_API_KEY</code> dan domain ditambahkan di server.
+                  </span>
+                </div>
+              )}
+
+              <div>
+                <label htmlFor="forgot-email" className="mb-1 block text-[12.5px] font-medium">
+                  Email akun terdaftar
+                </label>
+                <div className="relative">
+                  <Mail
+                    className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2"
+                    style={{ color: 'var(--ink-faint)' }}
+                  />
+                  <input
+                    id="forgot-email"
+                    type="email"
+                    required
+                    value={forgotEmail}
+                    onChange={(e) => setForgotEmail(e.target.value)}
+                    placeholder="nama@kampus.ac.id"
+                    className="t-input !h-9.5 w-full !pl-8.5 !text-[13.5px]"
+                  />
+                </div>
+              </div>
+
+              {errorMessage && (
+                <div
+                  className="flex items-start gap-2 rounded-xl border px-3 py-2 text-[12.5px]"
+                  style={{
+                    backgroundColor: 'var(--urgent-soft)',
+                    borderColor: 'transparent',
+                    color: 'var(--urgent)'
+                  }}
+                >
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>{errorMessage}</span>
+                </div>
+              )}
+
+              <TurnstileSlot
+                siteKey={backendConfig?.turnstileSiteKey}
+                action="reset"
+                theme={resolvedTheme}
+                resetKey={turnstileResetKey}
+                onToken={setTurnstileToken}
+              />
+
+              <div className="flex items-center justify-between gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => switchTab('login')}
+                  className="t-btn t-btn-ghost t-btn-sm"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>Kembali</span>
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={loadingMode !== 'none'}
+                  className="t-btn t-btn-primary t-btn-sm !px-4"
+                >
+                  <span>{loadingMode === 'form' ? 'Mengirim...' : 'Kirim Tautan Reset'}</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </form>
+          )}
+        </div>
+      ) : tab === 'reset' ? (
+        <form onSubmit={handleResetPasswordSubmit} className="space-y-3.5">
+          <div>
+            <label htmlFor="new-reset-pass" className="mb-1 block text-[12.5px] font-medium">
+              Kata sandi baru
+            </label>
+            <div className="relative">
+              <KeyRound
+                className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2"
+                style={{ color: 'var(--ink-faint)' }}
+              />
+              <input
+                id="new-reset-pass"
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={6}
+                value={newResetPassword}
+                onChange={(e) => setNewResetPassword(e.target.value)}
+                placeholder="Minimal 6 karakter"
+                className="t-input !h-9.5 w-full !pl-8.5 !text-[13.5px]"
+              />
+            </div>
+          </div>
+
+          <div>
+            <label htmlFor="confirm-reset-pass" className="mb-1 block text-[12.5px] font-medium">
+              Ulangi kata sandi baru
+            </label>
+            <div className="relative">
+              <KeyRound
+                className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2"
+                style={{ color: 'var(--ink-faint)' }}
+              />
+              <input
+                id="confirm-reset-pass"
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={6}
+                value={confirmResetPassword}
+                onChange={(e) => setConfirmResetPassword(e.target.value)}
+                placeholder="Ketik ulang kata sandi baru"
+                className="t-input !h-9.5 w-full !pl-8.5 !text-[13.5px]"
+              />
+            </div>
+          </div>
+
+          {errorMessage && (
+            <div
+              className="flex items-start gap-2 rounded-xl border px-3 py-2 text-[12.5px]"
+              style={{
+                backgroundColor: 'var(--urgent-soft)',
+                borderColor: 'transparent',
+                color: 'var(--urgent)'
+              }}
+            >
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>{errorMessage}</span>
+            </div>
+          )}
+
+          <div className="flex items-center justify-between gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                onClearResetToken?.();
+                switchTab('login');
+              }}
+              className="t-btn t-btn-ghost t-btn-sm"
+            >
+              Batal
+            </button>
+
+            <button
+              type="submit"
+              disabled={loadingMode !== 'none'}
+              className="t-btn t-btn-primary t-btn-sm !px-4"
+            >
+              <span>{loadingMode === 'form' ? 'Menyimpan...' : 'Simpan Kata Sandi'}</span>
+            </button>
+          </div>
+        </form>
       ) : (
         <div className="space-y-4">
           <div
@@ -328,26 +626,28 @@ export function AuthModal({
             }}
           >
             <div>
-              <KalaLogo variant="intro" theme={resolvedTheme} height={32} />
+              <KalaLogo variant="intro" theme={resolvedTheme} height={30} />
               <p className="mt-1 text-[12px]" style={{ color: 'var(--ink-muted)' }}>
                 Ruang belajar, jadwal, &amp; patungan mahasiswa
               </p>
             </div>
 
-            <motion.div
-              key={previewAvatarConfig.seed}
-              initial={reduceMotion ? false : { scale: 0.92, opacity: 0.7 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 0.18 }}
-              className="shrink-0"
+            <button
+              type="button"
+              onClick={() => {
+                onClose();
+                onOpenAvatarStudio();
+              }}
+              title="Kustomisasi karakter avatar"
+              className="shrink-0 transition-transform hover:scale-105 active:scale-95"
             >
               <DiceBearAvatar
-                config={previewAvatarConfig}
+                config={stableAvatarConfig}
                 size={46}
-                alt="Pratinjau karakter"
+                alt="Karakter avatar"
                 className="ring-2 ring-[var(--border)]"
               />
-            </motion.div>
+            </button>
           </div>
 
           {!authReady && (
@@ -460,9 +760,22 @@ export function AuthModal({
                 </div>
 
                 <div>
-                  <label htmlFor="login-pass" className="mb-1 block text-[12.5px] font-medium">
-                    Kata sandi
-                  </label>
+                  <div className="mb-1 flex items-center justify-between">
+                    <label htmlFor="login-pass" className="text-[12.5px] font-medium">
+                      Kata sandi
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setForgotEmail(loginEmail);
+                        switchTab('forgot');
+                      }}
+                      className="text-[12px] font-medium hover:underline"
+                      style={{ color: 'var(--accent-ink)' }}
+                    >
+                      Lupa kata sandi?
+                    </button>
+                  </div>
                   <div className="relative">
                     <KeyRound
                       className="pointer-events-none absolute top-1/2 left-3 h-3.5 w-3.5 -translate-y-1/2"

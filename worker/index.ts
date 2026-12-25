@@ -3,6 +3,7 @@ import { and, desc, eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/d1';
 import { createAuth } from './auth';
 import { verifyTurnstileToken } from './crypto';
+import { isEmailDeliveryConfigured } from './email';
 import type { AppEnv } from './env';
 import * as schema from './schema';
 
@@ -155,7 +156,8 @@ app.get('/api/config', (c) => {
     maxUploadBytes: storageDriver === 'r2' ? MAX_R2_UPLOAD_BYTES : MAX_D1_UPLOAD_BYTES,
     turnstileSiteKey: getPublicSiteKey(c.env),
     googleOAuthEnabled: Boolean(c.env.GOOGLE_CLIENT_ID?.trim() && c.env.GOOGLE_CLIENT_SECRET?.trim()),
-    authConfigured: Boolean(c.env.BETTER_AUTH_SECRET?.trim())
+    authConfigured: Boolean(c.env.BETTER_AUTH_SECRET?.trim()),
+    emailDeliveryConfigured: isEmailDeliveryConfigured(c.env)
   });
 });
 
@@ -175,11 +177,31 @@ app.all('/api/auth/*', async (c) => {
 
   if (
     method === 'POST' &&
+    path === '/api/auth/request-password-reset' &&
+    !isEmailDeliveryConfigured(c.env)
+  ) {
+    return c.json(
+      {
+        error:
+          'Pengiriman email reset kata sandi belum diaktifkan di server (tambahkan secret RESEND_API_KEY di Cloudflare Worker).'
+      },
+      503
+    );
+  }
+
+  if (
+    method === 'POST' &&
     c.env.TURNSTILE_SECRET?.trim() &&
-    (path === '/api/auth/sign-up/email' || path === '/api/auth/sign-in/email')
+    (path === '/api/auth/sign-up/email' ||
+      path === '/api/auth/sign-in/email' ||
+      path === '/api/auth/request-password-reset')
   ) {
     const token = await extractTurnstileTokenFromRequest(c.req.raw);
-    const expectedAction = path.includes('sign-up') ? 'signup' : 'login';
+    const expectedAction = path.includes('sign-up')
+      ? 'signup'
+      : path.includes('request-password-reset')
+        ? 'reset'
+        : 'login';
     const verify = await verifyTurnstileToken({
       secret: c.env.TURNSTILE_SECRET.trim(),
       token,

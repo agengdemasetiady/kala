@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import {
   ArrowUpRight,
@@ -12,10 +12,12 @@ import {
   ExternalLink,
   Flame,
   Folder,
+  GripHorizontal,
   Landmark,
   Paperclip,
   Pin,
   PinOff,
+  Plus,
   RefreshCw,
   Sigma,
   Smile,
@@ -125,6 +127,28 @@ const MOOD_CHIPS: Array<{
   }
 ];
 
+const WIDGET_ORDER_KEY = 'kala_widget_order_v1';
+type MetricWidgetId = 'tasks' | 'progress' | 'classes' | 'patungan';
+const DEFAULT_WIDGET_ORDER: MetricWidgetId[] = ['tasks', 'progress', 'classes', 'patungan'];
+
+function loadWidgetOrder(): MetricWidgetId[] {
+  try {
+    const raw = localStorage.getItem(WIDGET_ORDER_KEY);
+    if (!raw) return DEFAULT_WIDGET_ORDER;
+    const parsed = JSON.parse(raw) as MetricWidgetId[];
+    if (
+      Array.isArray(parsed) &&
+      parsed.length === 4 &&
+      DEFAULT_WIDGET_ORDER.every((id) => parsed.includes(id))
+    ) {
+      return parsed;
+    }
+  } catch {
+    // ignore
+  }
+  return DEFAULT_WIDGET_ORDER;
+}
+
 export function HomeView({
   todayIso,
   profile,
@@ -139,6 +163,7 @@ export function HomeView({
   onNavigate,
   onSelectCourse,
   onAddTaskQuick,
+  onOpenNewTaskModal,
   onOpenTask,
   onToggleTaskDone,
   onToggleTaskPin,
@@ -152,8 +177,34 @@ export function HomeView({
 }: HomeViewProps) {
   const reduceMotion = useReducedMotion();
   const [selectedDayIdx, setSelectedDayIdx] = useState<number>(() => getDayIndexMon0(todayIso));
-  const [greetingIdx, setGreetingIdx] = useState(1); // Start with warm conversational "Apa kabar hari ini, ..."
+  const [greetingIdx, setGreetingIdx] = useState(1);
   const [ctxMenu, setCtxMenu] = useState<ContextMenuState | null>(null);
+  const [widgetOrder, setWidgetOrder] = useState<MetricWidgetId[]>(loadWidgetOrder);
+  const [draggingWidget, setDraggingWidget] = useState<MetricWidgetId | null>(null);
+  const [dragOverWidget, setDragOverWidget] = useState<MetricWidgetId | null>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(WIDGET_ORDER_KEY, JSON.stringify(widgetOrder));
+    } catch {
+      // ignore
+    }
+  }, [widgetOrder]);
+
+  const swapWidgets = (fromId: MetricWidgetId, toId: MetricWidgetId) => {
+    if (fromId === toId) return;
+    setWidgetOrder((prev) => {
+      const next = [...prev];
+      const fromIdx = next.indexOf(fromId);
+      const toIdx = next.indexOf(toId);
+      if (fromIdx < 0 || toIdx < 0) return prev;
+      next.splice(fromIdx, 1);
+      next.splice(toIdx, 0, fromId);
+      return next;
+    });
+  };
+
+  const isSquareAvatar = profile.dicebear?.shape === 'square';
 
   const weekDates = getWeekDates(todayIso);
   const chosenDay = weekDates[selectedDayIdx] || weekDates[0];
@@ -222,20 +273,22 @@ export function HomeView({
         </div>
       )}
 
-      {/* Interactive Hero Header - Stable top-aligned layout so avatar never jumps on multi-line greetings */}
+      {/* Interactive Hero Header - Strict 1:1 avatar (never oval!) + Circle/Square adaptive */}
       <header className="space-y-2.5">
-        <div className="flex min-w-0 items-start gap-3">
+        <div className="flex min-w-0 items-center gap-3">
           <button
             type="button"
             onClick={onOpenAvatarStudio}
             title="Klik untuk kustomisasi karakter avatar"
-            className="mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-transform duration-150 hover:scale-105 active:scale-95 sm:h-[52px] sm:w-[52px]"
+            className={`inline-flex aspect-square shrink-0 items-center justify-center transition-transform duration-150 hover:scale-105 active:scale-95 ${
+              isSquareAvatar ? 'rounded-[12px]' : 'rounded-full'
+            }`}
           >
             <CharacterAvatar
               dicebear={profile.dicebear}
               name={profile.name}
-              size={52}
-              className="h-full w-full ring-2 ring-[var(--border)]"
+              size={46}
+              className="ring-2 ring-[var(--border)]"
             />
           </button>
 
@@ -249,11 +302,11 @@ export function HomeView({
               <AnimatePresence mode="wait" initial={false}>
                 <motion.h1
                   key={currentGreeting}
-                  initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 5 }}
+                  initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 4 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -5 }}
-                  transition={{ duration: 0.16, ease: [0.2, 0, 0, 1] }}
-                  className="font-serif-editorial text-[23px] leading-[1.14] tracking-[-0.015em] sm:text-[33px]"
+                  exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+                  transition={{ duration: 0.15, ease: [0.2, 0, 0, 1] }}
+                  className="font-serif-editorial text-[21px] leading-[1.16] tracking-[-0.015em] sm:text-[32px]"
                 >
                   {currentGreeting}
                 </motion.h1>
@@ -344,145 +397,258 @@ export function HomeView({
         onAddTask={onAddTaskQuick}
       />
 
-      {/* 4 Visual Widget Cards */}
+      {/* 4 Interactive Metric Widget Cards (Desktop Drag-and-Swap Reorderable with Spring Layout!) */}
       <section
         aria-label="Ringkasan visual"
         className="grid grid-cols-2 gap-3 lg:grid-cols-4"
       >
-        <button
-          type="button"
-          onClick={() => onNavigate('tasks')}
-          className="t-sheet hover-border flex flex-col justify-between p-4 text-left transition-colors"
-        >
-          <div className="flex items-center justify-between">
-            <span className="text-[12.5px] font-medium" style={{ color: 'var(--ink-muted)' }}>
-              Tugas aktif
-            </span>
-            <span
-              className="inline-flex h-6 w-6 items-center justify-center rounded-lg"
-              style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent-ink)' }}
-            >
-              <AnimatedNavIcon kind="tasks" className="h-3.5 w-3.5" />
-            </span>
-          </div>
+        {widgetOrder.map((wId) => {
+          const isBeingDragged = draggingWidget === wId;
+          const isDropHover = dragOverWidget === wId && draggingWidget !== wId;
 
-          <div className="mt-3 flex items-end justify-between gap-3">
-            <span
-              className="num text-[28px] leading-none font-semibold tracking-[-0.025em]"
-              style={{ color: metrics.pendingTasks.length > 0 ? 'var(--accent)' : 'var(--ink)' }}
-            >
-              {metrics.pendingTasks.length}
-            </span>
-            <div className="mb-1 flex h-2 w-16 overflow-hidden rounded-full" style={{ backgroundColor: 'var(--border)' }}>
-              <div
-                className="h-full rounded-full transition-all duration-300"
-                style={{
-                  width:
-                    metrics.pendingTasks.length > 0
-                      ? `${Math.max(18, Math.round((inProgressCount / metrics.pendingTasks.length) * 100))}%`
-                      : '0%',
-                  backgroundColor: 'var(--accent)'
-                }}
-              />
-            </div>
-          </div>
-        </button>
+          const dragProps = {
+            draggable: typeof window !== 'undefined' ? window.innerWidth >= 1024 : true,
+            onDragStart: (e: React.DragEvent<HTMLDivElement>) => {
+              if (window.innerWidth < 1024) {
+                e.preventDefault();
+                return;
+              }
+              setDraggingWidget(wId);
+              e.dataTransfer.effectAllowed = 'move';
+              e.dataTransfer.setData('text/plain', wId);
+            },
+            onDragOver: (e: React.DragEvent<HTMLDivElement>) => {
+              e.preventDefault();
+              if (draggingWidget && draggingWidget !== wId) {
+                setDragOverWidget(wId);
+                swapWidgets(draggingWidget, wId);
+              }
+            },
+            onDragEnd: () => {
+              setDraggingWidget(null);
+              setDragOverWidget(null);
+            }
+          };
 
-        <button
-          type="button"
-          onClick={() => onNavigate('tasks')}
-          className="t-sheet hover-border flex items-center justify-between gap-2 p-4 text-left transition-colors"
-        >
-          <div>
-            <span className="text-[12.5px] font-medium" style={{ color: 'var(--ink-muted)' }}>
-              Selesai
-            </span>
-            <div className="num mt-3 text-[27px] leading-none font-semibold tracking-[-0.025em]">
-              {donePct}%
-            </div>
-          </div>
-
-          <svg viewBox="0 0 52 52" className="h-12 w-12 shrink-0 -rotate-90">
-            <circle
-              cx="26"
-              cy="26"
-              r={radius}
-              fill="none"
-              stroke="var(--border)"
-              strokeWidth="5.5"
-            />
-            <circle
-              cx="26"
-              cy="26"
-              r={radius}
-              fill="none"
-              stroke="var(--accent)"
-              strokeWidth="5.5"
-              strokeLinecap="round"
-              strokeDasharray={circumference}
-              strokeDashoffset={strokeDashoffset}
-              className="transition-[stroke-dashoffset] duration-500 ease-out"
-            />
-          </svg>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onNavigate('calendar')}
-          className="t-sheet hover-border flex flex-col justify-between p-4 text-left transition-colors"
-        >
-          <span className="text-[12.5px] font-medium" style={{ color: 'var(--ink-muted)' }}>
-            Kelas pekan ini
-          </span>
-
-          <div className="mt-3 flex items-end justify-between gap-2">
-            <span className="num text-[28px] leading-none font-semibold tracking-[-0.025em]">
-              {schedule.length}
-            </span>
-            <span className="mb-0.5 flex h-6 items-end gap-1">
-              {[0, 1, 2, 3, 4, 5].map((dIdx) => {
-                const cnt = schedule.filter((s) => s.day === dIdx).length;
-                const h = cnt === 0 ? 5 : Math.min(22, 8 + cnt * 6);
-                return (
-                  <span
-                    key={dIdx}
-                    className="w-1.5 rounded-full"
+          if (wId === 'tasks') {
+            return (
+              <motion.div
+                key="widget-tasks"
+                layout={!reduceMotion}
+                transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                className="flex"
+              >
+                <div {...dragProps} className="flex w-full">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('tasks')}
                     style={{
-                      height: h,
-                      backgroundColor:
-                        dIdx === selectedDayIdx ? 'var(--accent)' : 'var(--control)'
+                      opacity: isBeingDragged ? 0.65 : 1,
+                      borderColor: isDropHover ? 'var(--accent)' : undefined
                     }}
-                  />
-                );
-              })}
-            </span>
-          </div>
-        </button>
+                    className="t-sheet hover-border group relative flex w-full flex-col justify-between p-3.5 text-left transition-colors sm:p-4 lg:cursor-grab lg:active:cursor-grabbing"
+                  >
+                    <GripHorizontal
+                      className="pointer-events-none absolute top-2 right-2 hidden h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-45 lg:block"
+                      style={{ color: 'var(--ink-muted)' }}
+                    />
+                    <div className="flex items-center justify-between">
+                      <span className="text-[12px] font-medium sm:text-[12.5px]" style={{ color: 'var(--ink-muted)' }}>
+                        Tugas aktif
+                      </span>
+                      <span
+                        className="inline-flex h-6 w-6 items-center justify-center rounded-lg"
+                        style={{ backgroundColor: 'var(--accent-soft)', color: 'var(--accent-ink)' }}
+                      >
+                        <AnimatedNavIcon kind="tasks" className="h-3.5 w-3.5" />
+                      </span>
+                    </div>
 
-        <button
-          type="button"
-          onClick={() => onNavigate('patungan')}
-          className="t-sheet hover-border flex flex-col justify-between p-4 text-left transition-colors"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[12.5px] font-medium" style={{ color: 'var(--ink-muted)' }}>
-              Patungan
-            </span>
-            <span className="flex -space-x-1.5">
-              {['Citra', 'Bima', 'Hana'].map((nm) => (
-                <CharacterAvatar
-                  key={nm}
-                  name={nm}
-                  size={21}
-                  className="ring-1 ring-[var(--bg-surface)]"
-                />
-              ))}
-            </span>
-          </div>
-          <span className="num mt-3 text-[23px] leading-none font-semibold tracking-[-0.025em] sm:text-[25px]">
-            {formatRp(metrics.unpaidTotal)}
-          </span>
-        </button>
+                    <div className="mt-3 flex items-end justify-between gap-2">
+                      <span
+                        className="num text-[26px] leading-none font-semibold tracking-[-0.025em] sm:text-[28px]"
+                        style={{ color: metrics.pendingTasks.length > 0 ? 'var(--accent)' : 'var(--ink)' }}
+                      >
+                        {metrics.pendingTasks.length}
+                      </span>
+                      <div className="mb-1 flex h-2 w-14 overflow-hidden rounded-full sm:w-16" style={{ backgroundColor: 'var(--border)' }}>
+                        <div
+                          className="h-full rounded-full transition-all duration-300"
+                          style={{
+                            width:
+                              metrics.pendingTasks.length > 0
+                                ? `${Math.max(18, Math.round((inProgressCount / metrics.pendingTasks.length) * 100))}%`
+                                : '0%',
+                            backgroundColor: 'var(--accent)'
+                          }}
+                        />
+                      </div>
+                    </div>
+                  </button>
+                </div>
+              </motion.div>
+            );
+          }
+
+          if (wId === 'progress') {
+            return (
+              <motion.div
+                key="widget-progress"
+                layout={!reduceMotion}
+                transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                className="flex"
+              >
+                <div {...dragProps} className="flex w-full">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('tasks')}
+                    style={{
+                      opacity: isBeingDragged ? 0.65 : 1,
+                      borderColor: isDropHover ? 'var(--accent)' : undefined
+                    }}
+                    className="t-sheet hover-border group relative flex w-full items-center justify-between gap-2 p-3.5 text-left transition-colors sm:p-4 lg:cursor-grab lg:active:cursor-grabbing"
+                  >
+                    <GripHorizontal
+                      className="pointer-events-none absolute top-2 right-2 hidden h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-45 lg:block"
+                      style={{ color: 'var(--ink-muted)' }}
+                    />
+                    <div>
+                      <span className="text-[12px] font-medium sm:text-[12.5px]" style={{ color: 'var(--ink-muted)' }}>
+                        Selesai
+                      </span>
+                      <div className="num mt-3 text-[25px] leading-none font-semibold tracking-[-0.025em] sm:text-[27px]">
+                        {donePct}%
+                      </div>
+                    </div>
+
+                    <svg viewBox="0 0 52 52" className="h-11 w-11 shrink-0 -rotate-90 sm:h-12 sm:w-12">
+                      <circle
+                        cx="26"
+                        cy="26"
+                        r={radius}
+                        fill="none"
+                        stroke="var(--border)"
+                        strokeWidth="5.5"
+                      />
+                      <circle
+                        cx="26"
+                        cy="26"
+                        r={radius}
+                        fill="none"
+                        stroke="var(--accent)"
+                        strokeWidth="5.5"
+                        strokeLinecap="round"
+                        strokeDasharray={circumference}
+                        strokeDashoffset={strokeDashoffset}
+                        className="transition-[stroke-dashoffset] duration-500 ease-out"
+                      />
+                    </svg>
+                  </button>
+                </div>
+              </motion.div>
+            );
+          }
+
+          if (wId === 'classes') {
+            return (
+              <motion.div
+                key="widget-classes"
+                layout={!reduceMotion}
+                transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+                className="flex"
+              >
+                <div {...dragProps} className="flex w-full">
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('calendar')}
+                    style={{
+                      opacity: isBeingDragged ? 0.65 : 1,
+                      borderColor: isDropHover ? 'var(--accent)' : undefined
+                    }}
+                    className="t-sheet hover-border group relative flex w-full flex-col justify-between p-3.5 text-left transition-colors sm:p-4 lg:cursor-grab lg:active:cursor-grabbing"
+                  >
+                    <GripHorizontal
+                      className="pointer-events-none absolute top-2 right-2 hidden h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-45 lg:block"
+                      style={{ color: 'var(--ink-muted)' }}
+                    />
+                    <span className="text-[12px] font-medium sm:text-[12.5px]" style={{ color: 'var(--ink-muted)' }}>
+                      Kelas pekan ini
+                    </span>
+
+                    <div className="mt-3 flex items-end justify-between gap-2">
+                      <span className="num text-[26px] leading-none font-semibold tracking-[-0.025em] sm:text-[28px]">
+                        {schedule.length}
+                      </span>
+                      <span className="mb-0.5 flex h-6 items-end gap-1">
+                        {[0, 1, 2, 3, 4, 5].map((dIdx) => {
+                          const cnt = schedule.filter((s) => s.day === dIdx).length;
+                          const h = cnt === 0 ? 5 : Math.min(22, 8 + cnt * 6);
+                          return (
+                            <span
+                              key={dIdx}
+                              className="w-1.5 rounded-full"
+                              style={{
+                                height: h,
+                                backgroundColor:
+                                  dIdx === selectedDayIdx ? 'var(--accent)' : 'var(--control)'
+                              }}
+                            />
+                          );
+                        })}
+                      </span>
+                    </div>
+                  </button>
+                </div>
+              </motion.div>
+            );
+          }
+
+          return (
+            <motion.div
+              key="widget-patungan"
+              layout={!reduceMotion}
+              transition={{ type: 'spring', stiffness: 460, damping: 36 }}
+              className="flex"
+            >
+              <div {...dragProps} className="flex w-full">
+                <button
+                  type="button"
+                  onClick={() => onNavigate('patungan')}
+                  style={{
+                    opacity: isBeingDragged ? 0.65 : 1,
+                    borderColor: isDropHover ? 'var(--accent)' : undefined
+                  }}
+                  className="t-sheet hover-border group relative flex w-full flex-col justify-between p-3.5 text-left transition-colors sm:p-4 lg:cursor-grab lg:active:cursor-grabbing"
+                >
+                  <GripHorizontal
+                    className="pointer-events-none absolute top-2 right-2 hidden h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-45 lg:block"
+                    style={{ color: 'var(--ink-muted)' }}
+                  />
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[12px] font-medium sm:text-[12.5px]" style={{ color: 'var(--ink-muted)' }}>
+                      Patungan
+                    </span>
+                    {patungan.length > 0 && (
+                      <span className="flex -space-x-1.5">
+                        {patungan[0].members.slice(0, 3).map((m) => (
+                          <CharacterAvatar
+                            key={m.id}
+                            name={m.name}
+                            size={20}
+                            className="ring-1 ring-[var(--bg-surface)]"
+                          />
+                        ))}
+                      </span>
+                    )}
+                  </div>
+                  <span className="num mt-3 truncate text-[20px] leading-none font-semibold tracking-[-0.025em] sm:text-[24px]">
+                    {formatRp(metrics.unpaidTotal)}
+                  </span>
+                </button>
+              </div>
+            </motion.div>
+          );
+        })}
       </section>
 
       {/* Compact Visual Course Folder Strip: Horizontal snap-carousel on mobile, grid on tablet/desktop */}
@@ -567,9 +733,21 @@ export function HomeView({
             </div>
 
             {pendingSorted.length === 0 ? (
-              <div className="t-sheet flex flex-col items-center justify-center px-6 py-9 text-center">
-                <CheckCircle2 className="mb-2 h-7 w-7" style={{ color: 'var(--accent)' }} />
-                <div className="text-[14px] font-medium">Semua tugas beres</div>
+              <div className="t-sheet flex flex-col items-center justify-center px-6 py-8 text-center">
+                <CheckCircle2 className="mb-2 h-6 w-6" style={{ color: 'var(--accent)' }} />
+                <div className="text-[13.5px] font-medium">
+                  {tasks.length === 0 ? 'Belum ada tugas kuliah' : 'Semua tugas sudah beres'}
+                </div>
+                {tasks.length === 0 && (
+                  <button
+                    type="button"
+                    onClick={onOpenNewTaskModal}
+                    className="t-btn t-btn-secondary t-btn-sm mt-3"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Tambah Tugas Pertama</span>
+                  </button>
+                )}
               </div>
             ) : (
               <div className="t-sheet divide-y overflow-hidden" style={{ borderColor: 'var(--border)' }}>
@@ -742,7 +920,12 @@ export function HomeView({
               </div>
 
               <div className="t-sheet divide-y overflow-hidden" style={{ borderColor: 'var(--border)' }}>
-                {sortedNotes.slice(0, 3).map((note) => {
+                {sortedNotes.length === 0 ? (
+                  <div className="px-4 py-7 text-center text-[12.5px]" style={{ color: 'var(--ink-muted)' }}>
+                    Belum ada catatan. Buka menu <strong>Catatan</strong> untuk mulai menulis.
+                  </div>
+                ) : (
+                  sortedNotes.slice(0, 3).map((note) => {
                   const c = getCourse(note.courseId);
                   const todos = note.blocks.filter((b) => b.type === 'todo');
                   const doneTodos = todos.filter((b) => b.done).length;
@@ -807,7 +990,8 @@ export function HomeView({
                       )}
                     </button>
                   );
-                })}
+                })
+                )}
               </div>
             </section>
 
@@ -831,7 +1015,12 @@ export function HomeView({
               </div>
 
               <div className="t-sheet divide-y overflow-hidden" style={{ borderColor: 'var(--border)' }}>
-                {patungan.slice(0, 1).map((p) => {
+                {patungan.length === 0 ? (
+                  <div className="px-4 py-7 text-center text-[12.5px]" style={{ color: 'var(--ink-muted)' }}>
+                    Belum ada iuran patungan kelompok aktif.
+                  </div>
+                ) : (
+                  patungan.slice(0, 1).map((p) => {
                   const total = p.members.reduce((s, m) => s + m.share, 0);
                   const collected = p.members.reduce((s, m) => s + getMemberPaidAmount(m), 0);
                   const pct = total > 0 ? Math.round((collected / total) * 100) : 0;
@@ -896,7 +1085,8 @@ export function HomeView({
                       </div>
                     </div>
                   );
-                })}
+                })
+                )}
               </div>
             </section>
           </div>

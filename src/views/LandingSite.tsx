@@ -203,13 +203,12 @@ export function LandingSite({
       className="flex min-h-[100dvh] flex-col"
       style={{ backgroundColor: 'var(--bg-canvas)', color: 'var(--ink)' }}
     >
-      {/* FLOATING BORDERLESS HEADER: Smooth top fade backdrop so scrolled text never bleeds harshly behind floating pills */}
+      {/* TRULY FLOATING HEADER: Zero dark background box, comfortable top offset on every theme */}
       <header
-        className="pt-safe sticky top-0 z-40 pt-3 pb-3"
+        className="pointer-events-none sticky top-0 z-40"
         style={{
-          background: isDark
-            ? 'linear-gradient(to bottom, rgba(7, 7, 8, 0.96) 55%, rgba(7, 7, 8, 0.72) 82%, rgba(7, 7, 8, 0) 100%)'
-            : 'linear-gradient(to bottom, rgba(250, 249, 246, 0.96) 55%, rgba(250, 249, 246, 0.72) 82%, rgba(250, 249, 246, 0) 100%)'
+          paddingTop: 'calc(env(safe-area-inset-top, 0px) + 0.85rem)',
+          paddingBottom: '0.5rem'
         }}
       >
         <div className="mx-auto flex w-full max-w-[1160px] items-center justify-between gap-2 px-4 sm:gap-3 sm:px-7">
@@ -218,28 +217,24 @@ export function LandingSite({
             type="button"
             onClick={() => onNavigatePage('beranda')}
             aria-label="Kala - Beranda"
-            className="inline-flex h-10 shrink-0 items-center overflow-visible rounded-full border px-3 backdrop-blur-xl transition-transform active:scale-95 sm:h-11 sm:px-3.5"
+            className="pointer-events-auto inline-flex h-10 shrink-0 items-center rounded-full border px-3.5 backdrop-blur-xl transition-transform active:scale-95 sm:h-11 sm:px-4"
             style={{
-              backgroundColor: isDark ? 'rgba(14, 14, 17, 0.85)' : 'rgba(255, 255, 255, 0.88)',
+              backgroundColor: isDark ? 'rgba(18, 18, 23, 0.82)' : 'rgba(255, 255, 255, 0.88)',
               borderColor: 'var(--border)',
-              boxShadow: isDark
-                ? '0 10px 30px rgba(0, 0, 0, 0.55)'
-                : '0 8px 24px rgba(15, 23, 42, 0.06)'
+              boxShadow: 'var(--shadow-float)'
             }}
           >
-            <KalaLogo playIntroOnce theme={resolvedTheme} height={24} />
+            <KalaLogo playIntroOnce theme={resolvedTheme} height={23} />
           </button>
 
-          {/* Center: Floating Navigation Capsule Pill (4 Focused Product Menus) */}
+          {/* Center: Floating Navigation Capsule Pill */}
           <nav
             aria-label="Menu halaman Kala"
-            className="hidden items-center gap-1 rounded-full border p-1.5 backdrop-blur-xl md:flex"
+            className="pointer-events-auto hidden items-center gap-1 rounded-full border p-1.5 backdrop-blur-xl md:flex"
             style={{
-              backgroundColor: isDark ? 'rgba(14, 14, 17, 0.86)' : 'rgba(255, 255, 255, 0.9)',
+              backgroundColor: isDark ? 'rgba(18, 18, 23, 0.82)' : 'rgba(255, 255, 255, 0.9)',
               borderColor: 'var(--border)',
-              boxShadow: isDark
-                ? '0 14px 36px rgba(0, 0, 0, 0.62)'
-                : '0 10px 28px rgba(15, 23, 42, 0.07)'
+              boxShadow: 'var(--shadow-float)'
             }}
           >
             {NAV_PAGES.map((item) => {
@@ -272,13 +267,11 @@ export function LandingSite({
 
           {/* Right: Floating Action Cluster */}
           <div
-            className="flex shrink-0 items-center gap-1 rounded-full border p-1 backdrop-blur-xl sm:gap-1.5 sm:p-1.5"
+            className="pointer-events-auto flex shrink-0 items-center gap-1 rounded-full border p-1 backdrop-blur-xl sm:gap-1.5 sm:p-1.5"
             style={{
-              backgroundColor: isDark ? 'rgba(14, 14, 17, 0.86)' : 'rgba(255, 255, 255, 0.9)',
+              backgroundColor: isDark ? 'rgba(18, 18, 23, 0.82)' : 'rgba(255, 255, 255, 0.9)',
               borderColor: 'var(--border)',
-              boxShadow: isDark
-                ? '0 10px 30px rgba(0, 0, 0, 0.55)'
-                : '0 8px 24px rgba(15, 23, 42, 0.06)'
+              boxShadow: 'var(--shadow-float)'
             }}
           >
             <ThemeCustomizerPopover
@@ -305,10 +298,9 @@ export function LandingSite({
                   <CharacterAvatar
                     dicebear={profile.dicebear || DEFAULT_DICEBEAR_CONFIG}
                     name={profile.name}
-                    size={20}
+                    size={22}
                   />
-                  <span className="hidden max-w-[92px] truncate sm:inline">{profile.name}</span>
-                  <ShieldCheck className="h-3.5 w-3.5" style={{ color: 'var(--ok)' }} />
+                  <span className="hidden max-w-[96px] truncate sm:inline">{profile.name}</span>
                 </button>
 
                 <button
@@ -345,12 +337,13 @@ export function LandingSite({
         </div>
 
         {/* Mobile Floating Capsule Strip */}
-        <div className="mx-auto mt-2 px-4 md:hidden">
+        <div className="pointer-events-auto mx-auto mt-2 px-4 md:hidden">
           <div
             className="grid grid-cols-4 items-center gap-0.5 rounded-full border p-1 backdrop-blur-xl"
             style={{
-              backgroundColor: isDark ? 'rgba(14, 14, 17, 0.88)' : 'rgba(255, 255, 255, 0.92)',
-              borderColor: 'var(--border)'
+              backgroundColor: isDark ? 'rgba(18, 18, 23, 0.86)' : 'rgba(255, 255, 255, 0.92)',
+              borderColor: 'var(--border)',
+              boxShadow: 'var(--shadow-float)'
             }}
           >
             {NAV_PAGES.map((item) => {
@@ -375,7 +368,7 @@ export function LandingSite({
       </header>
 
       {/* MAIN PAGE STAGE */}
-      <main className="mx-auto w-full max-w-[1160px] flex-1 px-4 pt-8 pb-16 sm:px-7 lg:pt-12 lg:pb-24">
+      <main className="mx-auto w-full max-w-[1160px] flex-1 px-4 pt-5 pb-16 sm:px-7 sm:pt-8 lg:pt-10 lg:pb-24">
         <AnimatePresence mode="wait" initial={false}>
           {/* ==================== PAGE 1: BERANDA (COMPLETE 4-SECTION FLAGSHIP) ==================== */}
           {page === 'beranda' && (
@@ -385,12 +378,12 @@ export function LandingSite({
               animate={{ opacity: 1, y: 0 }}
               exit={reduceMotion ? { opacity: 0 } : { opacity: 0, y: -8 }}
               transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
-              className="space-y-20 lg:space-y-24"
+              className="space-y-16 lg:space-y-24"
             >
-              {/* SECTION 1: HERO + INTERACTIVE MINI-PLAYGROUND (No pill badge above headline!) */}
+              {/* SECTION 1: HERO + INTERACTIVE MINI-PLAYGROUND */}
               <section className="grid grid-cols-1 items-center gap-8 lg:grid-cols-12 lg:gap-12">
-                <div className="space-y-5 lg:col-span-6">
-                  <h1 className="font-serif-editorial text-[40px] leading-[1.05] tracking-[-0.02em] sm:text-[54px]">
+                <div className="space-y-4 sm:space-y-5 lg:col-span-6">
+                  <h1 className="font-serif-editorial text-[31px] leading-[1.08] tracking-[-0.02em] sm:text-[48px] lg:text-[54px]">
                     Tenggat kuliah, catatan blok, dan patungan dalam satu meja rapi.
                   </h1>
 

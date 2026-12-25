@@ -18,4 +18,7 @@ export interface AppEnv {
   /** Optional Google OAuth credentials for SSO login. */
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
+  /** Optional Resend API key & sender address for Reset Password & Email Verification. */
+  RESEND_API_KEY?: string;
+  RESEND_FROM_EMAIL?: string;
 }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { createSeedState } from '../data/seed';
+import { createEmptyWorkspaceState, createSeedState } from '../data/seed';
 import {
   daysDiff,
   formatRp,
@@ -335,12 +335,6 @@ export function useWorkspaceStore() {
 
   const deleteNote = useCallback(
     (noteId: string) => {
-      if (state.notes.length <= 1) {
-        toast.error('Sisakan minimal satu halaman catatan', {
-          description: 'Ubah isi halaman ini daripada menghapus semuanya.'
-        });
-        return false;
-      }
       const removed = state.notes.find((n) => n.id === noteId);
       if (!removed) return false;
       setState((prev) => ({
@@ -348,6 +342,7 @@ export function useWorkspaceStore() {
         notes: prev.notes.filter((n) => n.id !== noteId)
       }));
       toast('Halaman catatan dihapus', {
+        id: `del-note-${noteId}`,
         description: removed.title,
         action: {
           label: 'Urungkan',
@@ -561,6 +556,19 @@ export function useWorkspaceStore() {
     toast.success('Data dikembalikan ke contoh Semester 1', { id: 'kala-reset-seed' });
   }, []);
 
+  const clearToEmptyWorkspace = useCallback((profileOverrides?: Partial<UserProfile>) => {
+    setState((prev) => {
+      const next = createEmptyWorkspaceState({
+        name: profileOverrides?.name ?? prev.profile.name,
+        email: profileOverrides?.email ?? prev.profile.email,
+        major: profileOverrides?.major ?? prev.profile.major,
+        dicebear: profileOverrides?.dicebear ?? prev.profile.dicebear,
+        isLoggedIn: profileOverrides?.isLoggedIn ?? prev.profile.isLoggedIn
+      });
+      return next;
+    });
+  }, []);
+
   const resetToEphemeralDemo = useCallback(() => {
     try {
       localStorage.removeItem(STORAGE_KEY);
@@ -631,6 +639,7 @@ export function useWorkspaceStore() {
     addCourse,
     deleteCourse,
     resetToSeed,
+    clearToEmptyWorkspace,
     resetToEphemeralDemo,
     importWorkspaceJson,
     replaceWorkspaceState

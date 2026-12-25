@@ -25,7 +25,7 @@ interface TurnstileSlotProps {
   /** Runtime sitekey from GET /api/config (falls back to VITE_TURNSTILE_SITE_KEY). */
   siteKey?: string | null;
   /** Stable Turnstile action name matching backend siteverify check. */
-  action?: 'login' | 'signup' | 'contact';
+  action?: 'login' | 'signup' | 'contact' | 'reset';
   theme?: 'light' | 'dark';
   /** Increment after each submission attempt to reset the single-use token. */
   resetKey?: number;

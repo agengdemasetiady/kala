@@ -1,6 +1,49 @@
 import { DEFAULT_DICEBEAR_CONFIG } from '../lib/dicebear';
 import { addDaysIso, formatShortDateId, getTodayIso } from '../lib/format';
-import type { WorkspaceState } from '../types';
+import type { UserProfile, WorkspaceState } from '../types';
+
+/**
+ * Clean, completely empty workspace for newly registered users.
+ * Zero pre-filled demo tasks, zero demo patungan, zero demo class sessions!
+ */
+export function createEmptyWorkspaceState(profilePatch?: Partial<UserProfile>): WorkspaceState {
+  const name = profilePatch?.name?.trim() || 'Mahasiswa';
+  return {
+    profile: {
+      name,
+      semester: 'Semester 1',
+      major: profilePatch?.major?.trim() || 'Mahasiswa',
+      email: profilePatch?.email,
+      isLoggedIn: Boolean(profilePatch?.isLoggedIn),
+      dicebear: profilePatch?.dicebear || {
+        ...DEFAULT_DICEBEAR_CONFIG,
+        style: 'adventurer',
+        seed: name,
+        backgroundColor: 'e3f2ee',
+        shape: 'circle'
+      }
+    },
+    courses: [
+      {
+        id: 'umum',
+        name: 'Umum',
+        short: 'Umum',
+        color: '#6366F1',
+        sks: 2
+      }
+    ],
+    schedule: [],
+    tasks: [],
+    notes: [],
+    patungan: [],
+    notifPrefs: {
+      h24: true,
+      h2: true,
+      morning: true,
+      sound: true
+    }
+  };
+}
 
 export function createSeedState(): WorkspaceState {
   const today = getTodayIso();

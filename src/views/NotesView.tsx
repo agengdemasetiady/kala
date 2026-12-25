@@ -425,7 +425,7 @@ export function NotesView({
         </aside>
 
         {/* Right Notion Document Sheet */}
-        {activeNote && (
+        {activeNote ? (
           <section className="t-sheet p-4 sm:p-8 lg:col-span-8">
             {/* Document Top Meta Bar */}
             <div
@@ -497,7 +497,7 @@ export function NotesView({
               onChange={(e) => onUpdateNoteMeta(activeNote.id, { title: e.target.value })}
               placeholder="Judul halaman catatan..."
               aria-label="Judul halaman catatan"
-              className="font-serif-editorial inline-seamless-input mb-5 w-full bg-transparent text-[30px] leading-[1.15] tracking-[-0.015em] sm:text-[36px]"
+              className="font-serif-editorial inline-seamless-input mb-4 w-full bg-transparent text-[24px] leading-[1.18] tracking-[-0.015em] sm:mb-5 sm:text-[34px]"
             />
 
             {/* Blocks Stream */}
@@ -772,6 +772,24 @@ export function NotesView({
                 </button>
               ))}
             </div>
+          </section>
+        ) : (
+          <section className="t-sheet flex flex-col items-center justify-center px-6 py-14 text-center lg:col-span-8">
+            <div className="text-[15px] font-semibold">Belum ada halaman catatan kuliah</div>
+            <p className="mt-1 max-w-[340px] text-[13px]" style={{ color: 'var(--ink-muted)' }}>
+              Buat halaman baru untuk menyusun rangkuman materi, checklist belajar, atau potongan kode program.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                const id = onCreateNote(courseFilter !== 'all' ? courseFilter : undefined);
+                onSelectNote(id);
+              }}
+              className="t-btn t-btn-primary t-btn-sm mt-4"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Buat Catatan Pertama</span>
+            </button>
           </section>
         )}
       </div>

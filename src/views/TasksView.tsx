@@ -223,6 +223,16 @@ export function TasksView({
                 { value: 'board', label: 'Papan' }
               ]}
             />
+
+            <button
+              type="button"
+              onClick={onOpenNewTaskModal}
+              aria-label="Tambah tugas baru"
+              className="t-btn t-btn-primary t-btn-sm shrink-0 !h-8.5 !px-3 lg:hidden"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              <span>Baru</span>
+            </button>
           </div>
         </div>
       </div>

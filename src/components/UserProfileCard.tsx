@@ -48,7 +48,7 @@ export function DiceBearAvatar({
     return createAvatar(styleObj, options).toDataUri();
   }, [config]);
 
-  const radiusClass = config.shape === 'square' ? 'rounded-xl' : 'rounded-full';
+  const radiusClass = config.shape === 'square' ? 'rounded-[24%]' : 'rounded-full';
 
   return (
     <img
@@ -56,8 +56,8 @@ export function DiceBearAvatar({
       alt={alt}
       width={size}
       height={size}
-      style={{ width: size, height: size }}
-      className={`shrink-0 object-cover select-none ${radiusClass} ${className}`}
+      style={{ width: size, height: size, minWidth: size, minHeight: size }}
+      className={`block aspect-square shrink-0 object-cover select-none ${radiusClass} ${className}`}
     />
   );
 }
